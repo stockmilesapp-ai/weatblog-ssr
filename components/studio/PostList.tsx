@@ -5,9 +5,13 @@ import Link from "next/link";
 import { SpinnerIcon } from "@/components/comments/icons";
 import { useAuth, type Viewer } from "@/lib/client/auth";
 import { listMyPosts, type StudioPost } from "@/lib/client/studioPosts";
+import { cleanupAbandonedDrafts } from "@/lib/client/studioWrites";
 import { formatDate, isTelugu } from "@/lib/text";
 
 type Loaded = { uid: string; posts: StudioPost[] } | { uid: string; failed: true };
+
+// Once per account per visit: old drafts' unused images are cleaned up in the background
+const cleanedUp = new Set<string>();
 
 /** The studio home. StudioGate shows it only to a signed-in, approved writer. */
 export function StudioPosts() {
@@ -15,7 +19,10 @@ export function StudioPosts() {
   return viewer ? <PostList viewer={viewer} /> : null;
 }
 
-/** The signed-in writer's posts, last edited first. Only reads: nothing here changes a post. */
+/**
+ * The signed-in writer's posts, last edited first. The list only reads; the one write is the
+ * quiet cleanup of drafts left for a week (never a post).
+ */
 function PostList({ viewer }: { viewer: Viewer }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -33,6 +40,12 @@ function PostList({ viewer }: { viewer: Viewer }) {
       active = false;
     };
   }, [viewer.uid, attempt]);
+
+  useEffect(() => {
+    if (cleanedUp.has(viewer.uid)) return;
+    cleanedUp.add(viewer.uid);
+    cleanupAbandonedDrafts(viewer.uid).catch((error) => console.warn("Draft cleanup skipped", error));
+  }, [viewer.uid]);
 
   // A result for an account that has since signed out doesn't count
   const current = loaded?.uid === viewer.uid ? loaded : null;

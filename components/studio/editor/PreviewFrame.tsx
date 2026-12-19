@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { loadImageUrl } from "@/lib/client/studioImages";
 import { shadowMarkup } from "@/lib/codePostShell";
 import type { BuiltPost } from "@/lib/studio/buildPost";
 import { isFromPreview, type PreviewContent, type ToPreview } from "./previewMessages";
@@ -8,12 +9,17 @@ import { isFromPreview, type PreviewContent, type ToPreview } from "./previewMes
 const WIDTHS = { phone: 375, tablet: 768, full: null } as const;
 export type PreviewWidth = keyof typeof WIDTHS;
 
-/** What the reader page would get for this post, built in the browser from the editor's source */
-function toContent(built: BuiltPost): PreviewContent {
-  // Firestore images: the reader page points them at /img/{id}, so the preview does too
+const IMAGE_TAG = /<img([^>]*?)\sdata-image-id="([A-Za-z0-9]{20})"/g;
+
+/**
+ * What the reader page would get for this post, built in the browser from the editor's source.
+ * The reader page points images at /img/{id}, which can't see a draft's images, so the preview
+ * uses the studio's own copies (read as their owner) once they're loaded.
+ */
+function toContent(built: BuiltPost, urls: ReadonlyMap<string, string>): PreviewContent {
   const body = built.html.replace(
-    /<img([^>]*?)\sdata-image-id="([A-Za-z0-9]{20})"/g,
-    (_m, before: string, id: string) => `<img${before} data-image-id="${id}" src="/img/${id}"`,
+    IMAGE_TAG,
+    (_m, before: string, id: string) => `<img${before} data-image-id="${id}" src="${urls.get(id) ?? `/img/${id}`}"`,
   );
   return { ...shadowMarkup(body, built.css), script: built.script.includes("weatPostRoot") ? built.script : "" };
 }
@@ -26,6 +32,7 @@ export function PreviewFrame({ built, width }: { built: BuiltPost | null; width:
   const frameRef = useRef<HTMLIFrameElement>(null);
   const readyRef = useRef(false);
   const latest = useRef<PreviewContent | null>(null);
+  const [urls, setUrls] = useState<ReadonlyMap<string, string>>(new Map());
 
   const send = () => {
     const win = frameRef.current?.contentWindow;
@@ -45,10 +52,26 @@ export function PreviewFrame({ built, width }: { built: BuiltPost | null; width:
     return () => removeEventListener("message", onMessage);
   }, []);
 
+  // Load the copies this version needs; each id is read once (loadImageUrl keeps it)
   useEffect(() => {
-    latest.current = built ? toContent(built) : null;
+    if (!built) return;
+    let active = true;
+    const ids = [...new Set([...built.html.matchAll(IMAGE_TAG)].map((m) => m[2]))].filter((id) => !urls.has(id));
+    for (const id of ids) {
+      loadImageUrl(id).then(
+        (url) => active && setUrls((current) => new Map(current).set(id, url)),
+        (error) => console.warn("Preview image not loaded", id, error),
+      );
+    }
+    return () => {
+      active = false;
+    };
+  }, [built, urls]);
+
+  useEffect(() => {
+    latest.current = built ? toContent(built, urls) : null;
     send();
-  }, [built]);
+  }, [built, urls]);
 
   const px = WIDTHS[width];
   return (

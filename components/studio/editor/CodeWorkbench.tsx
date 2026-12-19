@@ -9,7 +9,8 @@ import { deletePost, listRevisions, savePost, type Revision } from "@/lib/client
 import { buildCustomPost, type BuiltPost } from "@/lib/studio/buildPost";
 import { bytes, cardFields, MAX_BODY_BYTES, TITLE_MAX } from "@/lib/studio/postFields";
 import { formatDate } from "@/lib/text";
-import { CodeEditor } from "./CodeEditor";
+import { checkImageFiles, uploadImage, type UploadedImage } from "@/lib/client/studioImages";
+import { CodeEditor, type CodeEditorInstance } from "./CodeEditor";
 import { setTailwindStyles } from "./monacoSetup";
 import { PreviewFrame, type PreviewWidth } from "./PreviewFrame";
 
@@ -32,6 +33,17 @@ const WIDTHS: { value: PreviewWidth; label: string }[] = [
 const BUILD_DELAY_MS = 300;
 // Drafts save themselves this long after typing stops (published posts never do)
 const AUTOSAVE_MS = 3000;
+
+// <img src="photo.jpg">: a file on the writer's computer, not uploaded yet
+const LOCAL_IMG = /<img\b[^>]*?\ssrc\s*=\s*["'](?!https?:|data:|blob:|\/)([^"']+)["']/gi;
+const fileNameOf = (src: string) => {
+  const name = src.split(/[?#]/)[0].split("/").pop() ?? "";
+  try {
+    return decodeURIComponent(name).toLowerCase();
+  } catch {
+    return name.toLowerCase();
+  }
+};
 
 /** A problem the writer can fix (shown as it is), unlike a network or rules failure */
 class WriterError extends Error {}
@@ -58,6 +70,12 @@ export function CodeWorkbench({
   const [view, setView] = useState<View>("split");
   const [width, setWidth] = useState<PreviewWidth>("full");
   const savingRef = useRef(false);
+  const [uploading, setUploading] = useState(0);
+  const editorRef = useRef<CodeEditorInstance | null>(null);
+  const insertRef = useRef<HTMLInputElement>(null);
+  const linkRef = useRef<HTMLInputElement>(null);
+
+  const localImages = [...source.matchAll(LOCAL_IMG)].map((m) => m[1]);
 
   const dirty = source !== savedSource;
   const status: Status = post?.status ?? "draft";
@@ -91,6 +109,10 @@ export function CodeWorkbench({
   const save = useCallback(
     async (next: Status, { auto = false } = {}) => {
       if (savingRef.current || noSource) return;
+      if (uploading) {
+        if (!auto) setMessage({ kind: "note", text: "Wait for the images to finish uploading." });
+        return;
+      }
       savingRef.current = true;
       setSaving(true);
       if (!auto) setMessage(null);
@@ -98,6 +120,9 @@ export function CodeWorkbench({
       try {
         const result = await buildCustomPost(startSource);
         const title = (result.title ?? "").trim().slice(0, TITLE_MAX);
+        if (next === "published" && [...startSource.matchAll(LOCAL_IMG)].length) {
+          throw new WriterError("Some images point to files on your computer. Use “Link images” first.");
+        }
         if (next === "published" && !title) {
           throw new WriterError("Add a <title> or an <h1> before publishing.");
         }
@@ -114,7 +139,7 @@ export function CodeWorkbench({
           source: startSource,
           fields: cardFields(result.html, result.description),
           previous: post,
-          keepVersion: !auto,
+          cleanup: !auto,
         });
         setPost(saved);
         setSavedSource(startSource);
@@ -138,15 +163,76 @@ export function CodeWorkbench({
         setSaving(false);
       }
     },
-    [initial.id, noSource, post, source, status, uid],
+    [initial.id, noSource, post, source, status, uid, uploading],
   );
 
   // Autosave: drafts only, so a live post never changes while the writer types
   useEffect(() => {
-    if (!dirty || status !== "draft" || saving || failed || noSource) return;
+    if (!dirty || status !== "draft" || saving || failed || noSource || uploading) return;
     const timer = setTimeout(() => void save("draft", { auto: true }), AUTOSAVE_MS);
     return () => clearTimeout(timer);
-  }, [dirty, status, saving, failed, noSource, save]);
+  }, [dirty, status, saving, failed, noSource, uploading, save]);
+
+  /** Uploads the files one batch each; a failed one is named, the rest carry on */
+  async function uploadFiles(files: File[]) {
+    const { accepted, problems } = checkImageFiles(files);
+    const errors = [...problems];
+    setUploading((n) => n + accepted.length);
+    const results = await Promise.all(
+      accepted.map(async (file) => {
+        try {
+          return { file, image: await uploadImage(file, initial.id) };
+        } catch (error) {
+          console.error("uploadImage failed", error);
+          errors.push(`${file.name}: ${error instanceof Error ? error.message : "upload failed"}.`);
+          return { file, image: null };
+        } finally {
+          setUploading((n) => n - 1);
+        }
+      }),
+    );
+    setMessage(errors.length ? { kind: "error", text: errors.join(" ") } : null);
+    return results.filter((r): r is { file: File; image: UploadedImage } => r.image !== null);
+  }
+
+  /** At the cursor, as one undo step; at the end when the editor isn't there (Preview view) */
+  function insertAtCursor(text: string) {
+    const editor = editorRef.current;
+    const selection = editor?.getSelection();
+    if (!editor || !selection || view === "preview") {
+      setSource((current) => `${current}\n${text}`);
+      return;
+    }
+    editor.executeEdits("weatblog", [{ range: selection, text, forceMoveMarkers: true }]);
+    editor.focus();
+  }
+
+  async function insertImages(files: File[]) {
+    const uploaded = await uploadFiles(files);
+    const tags = uploaded.map(
+      ({ image }) =>
+        `<img data-image-id="${image.id}" alt="" width="${image.width}" height="${image.height}" class="my-6 h-auto w-full rounded-xl">`,
+    );
+    if (tags.length) insertAtCursor(tags.join("\n"));
+  }
+
+  /** src="photo.jpg" → the uploaded file with the same name, as data-image-id */
+  async function linkLocalImages(files: File[]) {
+    const wanted = new Set(localImages.map(fileNameOf));
+    const matching = files.filter((f) => wanted.has(f.name.toLowerCase()));
+    if (!matching.length) {
+      setMessage({ kind: "error", text: `None of the chosen files match: ${[...wanted].join(", ")}` });
+      return;
+    }
+    const uploaded = await uploadFiles(matching);
+    const byName = new Map(uploaded.map(({ file, image }) => [file.name.toLowerCase(), image]));
+    setSource((current) =>
+      current.replace(LOCAL_IMG, (tag, src: string) => {
+        const image = byName.get(fileNameOf(src));
+        return image ? tag.replace(/\ssrc\s*=\s*["'][^"']+["']/i, ` data-image-id="${image.id}"`) : tag;
+      }),
+    );
+  }
 
   // ⌘S / Ctrl+S outside the editor too (inside, Monaco's own action calls the same save)
   const saveCurrent = useCallback(() => void save(status), [save, status]);
@@ -162,7 +248,7 @@ export function CodeWorkbench({
   }, [saveCurrent]);
 
   // Ask before leaving with changes that aren't saved yet
-  const unsafe = dirty || saving;
+  const unsafe = dirty || saving || uploading > 0;
   useEffect(() => {
     if (!unsafe) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -247,6 +333,23 @@ export function CodeWorkbench({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-2">
         <Segmented label="View" options={VIEWS} value={view} onChange={setView} />
         {view !== "code" && <Segmented label="Preview width" options={WIDTHS} value={width} onChange={setWidth} />}
+        <div className="flex flex-wrap items-center gap-2">
+          <ActionButton onClick={() => insertRef.current?.click()} disabled={noSource}>
+            Insert image
+          </ActionButton>
+          {localImages.length > 0 && (
+            <ActionButton onClick={() => linkRef.current?.click()} disabled={noSource}>
+              Link images ({localImages.length})
+            </ActionButton>
+          )}
+          <FilePicker inputRef={insertRef} onFiles={(files) => void insertImages(files)} />
+          <FilePicker inputRef={linkRef} onFiles={(files) => void linkLocalImages(files)} />
+          {uploading > 0 && (
+            <p role="status" className="flex items-center gap-2 text-sm text-muted">
+              <SpinnerIcon /> Uploading {uploading} {uploading === 1 ? "image" : "images"}…
+            </p>
+          )}
+        </div>
         <p className="text-xs text-muted">⌘S saves. Drafts also save themselves as you type.</p>
       </div>
 
@@ -280,7 +383,12 @@ export function CodeWorkbench({
       <div className={`grid min-h-0 flex-1 ${view === "split" ? "grid-rows-2 lg:grid-cols-2 lg:grid-rows-1" : ""}`}>
         {view !== "preview" && (
           <div className="min-h-0 border-line lg:border-r">
-            <CodeEditor value={source} onChange={setSource} onSave={saveCurrent} />
+            <CodeEditor
+              value={source}
+              onChange={setSource}
+              onSave={saveCurrent}
+              onReady={(editor) => (editorRef.current = editor)}
+            />
           </div>
         )}
         {view !== "code" && (
@@ -448,5 +556,29 @@ function Segmented<T extends string>({
         </button>
       ))}
     </div>
+  );
+}
+
+/** A hidden file input; the visible button clicks it */
+function FilePicker({
+  inputRef,
+  onFiles,
+}: {
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  onFiles: (files: File[]) => void;
+}) {
+  return (
+    <input
+      ref={inputRef}
+      type="file"
+      accept="image/*"
+      multiple
+      hidden
+      onChange={(event) => {
+        const files = Array.from(event.target.files ?? []);
+        event.target.value = ""; // the same file can be picked again
+        if (files.length) onFiles(files);
+      }}
+    />
   );
 }

@@ -4,22 +4,45 @@
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
   limit,
   orderBy,
   query,
   serverTimestamp,
+  Timestamp,
+  where,
   writeBatch,
+  type WriteBatch,
 } from "firebase/firestore/lite";
 import { db } from "@/lib/client/firebase";
 import type { StudioPost } from "@/lib/client/studioPosts";
+import { smallImageId } from "@/lib/client/studioImages";
 import { makeSlug, type CardFields } from "@/lib/studio/postFields";
 
 const KEEP_REVISIONS = 5;
+/** A draft nobody touched for this long loses the images its post doesn't use */
+const ABANDONED_DAYS = 7;
 
 const postRef = (id: string) => doc(db, "posts", id);
 const bodyRef = (id: string) => doc(db, "posts", id, "body", "main");
 const revisionsRef = (id: string) => collection(db, "posts", id, "revisions");
+const draftRef = (id: string) => doc(db, "drafts", id);
+
+/** Uploaded for this post (the draft) or used before (the saved post), and not in `used` now */
+async function unusedImageIds(postId: string, previous: StudioPost | null, used: string[]) {
+  const draft = await getDoc(draftRef(postId)).catch(() => null);
+  const uploaded: string[] = draft?.data()?.imageIds ?? [];
+  const keep = new Set(used);
+  return [...new Set([...uploaded, ...(previous?.imageIds ?? [])])].filter((id) => !keep.has(id));
+}
+
+function deleteImages(batch: WriteBatch, ids: string[]) {
+  for (const id of ids) {
+    batch.delete(doc(db, "images", id));
+    batch.delete(doc(db, "images", smallImageId(id)));
+  }
+}
 
 export type SaveInput = {
   postId: string;
@@ -33,8 +56,11 @@ export type SaveInput = {
   fields: CardFields;
   /** The post as it is in Firestore now; null on the first save */
   previous: StudioPost | null;
-  /** Save and Publish keep a version of the source; autosave doesn't */
-  keepVersion: boolean;
+  /**
+   * Save and Publish: keep a version of the source, delete images no longer in the code and the
+   * draft doc. Autosave does neither, so undo can still bring an image back.
+   */
+  cleanup: boolean;
 };
 
 /**
@@ -77,12 +103,14 @@ export async function savePost(input: SaveInput): Promise<StudioPost> {
     });
   }
   batch.set(bodyRef(postId), { html: input.html, css: input.css, source: input.source, updatedAt: now });
-  if (input.keepVersion) {
+  if (input.cleanup) {
+    deleteImages(batch, await unusedImageIds(postId, previous, fields.imageIds));
+    batch.delete(draftRef(postId));
     batch.set(doc(revisionsRef(postId)), { title, source: input.source, savedAt: now });
   }
   await batch.commit();
 
-  if (input.keepVersion) pruneRevisions(postId).catch((e) => console.warn("Version cleanup skipped", e));
+  if (input.cleanup) pruneRevisions(postId).catch((e) => console.warn("Version cleanup skipped", e));
 
   const saved = new Date().toISOString();
   return {
@@ -132,18 +160,43 @@ async function pruneRevisions(postId: string) {
 
 // ---------- delete ----------
 
-/** The whole post in one batch: card, body, versions, comments, its images and its draft */
+/** The whole post in one batch: card, body, versions, comments, all its images and its draft */
 export async function deletePost(post: StudioPost) {
-  const revisions = (await getDocs(revisionsRef(post.id))).docs;
+  const [revisions, images] = await Promise.all([
+    getDocs(revisionsRef(post.id)).then((snap) => snap.docs),
+    unusedImageIds(post.id, post, []),
+  ]);
   const batch = writeBatch(db);
   revisions.forEach((r) => batch.delete(r.ref));
-  for (const id of post.imageIds) {
-    batch.delete(doc(db, "images", id));
-    batch.delete(doc(db, "images", `${id}_sm`));
-  }
-  batch.delete(doc(db, "drafts", post.id));
+  deleteImages(batch, images);
+  batch.delete(draftRef(post.id));
   batch.delete(doc(db, "posts", post.id, "comments", "main"));
   batch.delete(bodyRef(post.id));
   batch.delete(postRef(post.id));
   await batch.commit();
+}
+
+// ---------- old drafts ----------
+
+/**
+ * Drafts untouched for a week: delete the images their post doesn't use, then the draft. A page
+ * left without ever saving (no post doc) loses all its images. Returns how many were removed.
+ */
+export async function cleanupAbandonedDrafts(uid: string): Promise<number> {
+  const cutoff = Timestamp.fromMillis(Date.now() - ABANDONED_DAYS * 86_400_000);
+  const snap = await getDocs(
+    query(collection(db, "drafts"), where("ownerUid", "==", uid), where("updatedAt", "<", cutoff), limit(20)),
+  );
+  let removed = 0;
+  for (const draft of snap.docs) {
+    const post = await getDoc(postRef(draft.id));
+    const used = new Set<string>(post.exists() ? (post.data().imageIds ?? []) : []);
+    const unused = (draft.data().imageIds as string[]).filter((id) => !used.has(id));
+    const batch = writeBatch(db);
+    deleteImages(batch, unused);
+    batch.delete(draft.ref);
+    await batch.commit();
+    removed += unused.length;
+  }
+  return removed;
 }

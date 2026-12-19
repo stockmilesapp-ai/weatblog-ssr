@@ -9,10 +9,14 @@ type Props = {
   onChange: (value: string) => void;
   /** ⌘S / Ctrl+S inside the editor (Monaco keeps those keys to itself) */
   onSave?: () => void;
+  /** The Monaco editor, once it's ready: for putting text at the cursor */
+  onReady?: (editor: CodeEditorInstance) => void;
 };
 
+export type CodeEditorInstance = Parameters<OnMount>[0];
+
 /** A VS Code-like HTML editor: Emmet, Tailwind class suggestions, a class's CSS on hover */
-export function CodeEditor({ value, onChange, onSave }: Props) {
+export function CodeEditor({ value, onChange, onSave, onReady }: Props) {
   // The newest onSave, without re-adding the action on every render
   const saveRef = useRef(onSave);
   useEffect(() => {
@@ -26,6 +30,7 @@ export function CodeEditor({ value, onChange, onSave }: Props) {
       keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
       run: () => saveRef.current?.(),
     });
+    onReady?.(editor);
   };
 
   return (

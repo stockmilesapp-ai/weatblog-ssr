@@ -45,12 +45,15 @@ const encode = (value) => {
   if (typeof value === "boolean") return { booleanValue: value };
   if (typeof value === "number") return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
   if (Array.isArray(value)) return { arrayValue: { values: value.map(encode) } };
+  if (value instanceof Uint8Array) return { bytesValue: Buffer.from(value).toString("base64") };
   return { stringValue: String(value) };
 };
 
-async function put(path, data) {
+/** Writes a document; with `only`, changes just those fields of an existing one */
+async function put(path, data, only) {
   const fields = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, encode(v)]));
-  const res = await fetch(`${docs}/${path}`, { method: "PATCH", headers: owner, body: JSON.stringify({ fields }) });
+  const mask = only ? `?${only.map((f) => `updateMask.fieldPaths=${f}`).join("&")}` : "";
+  const res = await fetch(`${docs}/${path}${mask}`, { method: "PATCH", headers: owner, body: JSON.stringify({ fields }) });
   if (!res.ok) throw new Error(`Firestore emulator ${path}: ${res.status} ${await res.text()}`);
 }
 
@@ -184,6 +187,23 @@ await put("posts/seedpost000000000004/body/main", {
   updatedAt: daysAgo(30),
 });
 
+// A draft left for 10 days: post 1 uses seedimage0000000keep, not seedimage00000unused.
+// Opening the posts list removes the unused one (both sizes) and the draft doc.
+const pixel = Uint8Array.from(
+  Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA", "base64"), // 1×1 WebP
+);
+for (const id of ["seedimage0000000keep", "seedimage00000unused"]) {
+  const common = { ownerUid: writer, postId, mime: "image/webp", createdAt: daysAgo(10), bytes: pixel };
+  await put(`images/${id}`, { ...common, variant: "full", width: 1, height: 1 });
+  await put(`images/${id}_sm`, { ...common, variant: "small" });
+}
+await put(`drafts/${postId}`, {
+  ownerUid: writer,
+  imageIds: ["seedimage0000000keep", "seedimage00000unused"],
+  updatedAt: daysAgo(10),
+});
+await put(`posts/${postId}`, { imageIds: ["seedimage0000000keep"] }, ["imageIds"]);
+
 console.log(
-  "seed-emulator: 4 accounts (writer@, new-writer@, reader@, pending@example.com) and 4 posts written to the emulator.",
+  "seed-emulator: 4 accounts (writer@, new-writer@, reader@, pending@example.com), 4 posts and an old draft written to the emulator.",
 );
