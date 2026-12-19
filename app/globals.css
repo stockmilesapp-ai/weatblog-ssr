@@ -12,7 +12,7 @@
   --color-ink: #1f1a14;
   --color-muted: #6b5b4a;
   --color-line: #e6dccb;
-  /* A step deeper than cream, for reserved spaces such as ad frames. */
+  /* A step deeper than cream, for the one promo space: the Story card after a post. */
   --color-paper: #f3ecdf;
 
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Telugu", sans-serif;

@@ -1,5 +1,3 @@
-import { Fragment } from "react";
-import { AdListItem, LIST_AD_AFTER } from "@/components/AdSlot";
 import { StoryItem } from "@/components/StoryItem";
 import { getRecentPosts } from "@/lib/posts";
 
@@ -9,7 +7,6 @@ export const instant = false;
 // Minimal home page for v1: the newest stories from all writers. The designed home page comes later.
 export default async function HomePage() {
   const stories = await getRecentPosts(20);
-  const adAt = Math.min(LIST_AD_AFTER, stories.length);
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-10 pb-16">
@@ -28,13 +25,9 @@ export default async function HomePage() {
           <p className="mt-3 text-muted">No published stories yet.</p>
         ) : (
           <ul className="mt-2 divide-y divide-line">
-            {stories.map(({ writer, post }, i) => (
-              <Fragment key={post.id}>
-                {i === adAt && <AdListItem />}
-                <StoryItem post={post} writer={writer} showWriter />
-              </Fragment>
+            {stories.map(({ writer, post }) => (
+              <StoryItem key={post.id} post={post} writer={writer} showWriter />
             ))}
-            {adAt === stories.length && <AdListItem />}
           </ul>
         )}
       </section>

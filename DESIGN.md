@@ -62,7 +62,7 @@ components:
   section-heading:
     textColor: "{colors.soil}"
     typography: "{typography.headline}"
-  ad-frame:
+  story-card:
     backgroundColor: "{colors.paper}"
     rounded: "{rounded.sm}"
   avatar:
@@ -79,7 +79,7 @@ components:
 
 A well-made notebook kept by someone learning in public: plain paper, brown ink for headings, a green pencil for the things you can follow. Nothing on the page is there to impress. It is there so a farmer on a low-cost Android phone, or a developer on a laptop, can read one long lesson to the end and find the next one.
 
-The app owns only the frame. Code posts bring their own design and render untouched in a shadow root, edge to edge; the frame around them (header, back link, ad space, writer card, story lists, comments, footer) stays quiet so the writer's page leads. Depth comes from rules and a slightly deeper paper tone, never from shadows. The one decorative voice is the Pacifico logo.
+The app owns only the frame. Code posts bring their own design and render untouched in a shadow root, edge to edge; the frame around them (header, back link, story card, writer card, story lists, comments, footer) stays quiet so the writer's page leads. Depth comes from rules and a slightly deeper paper tone, never from shadows. The one decorative voice is the Pacifico logo.
 
 Rejected on purpose: startup gloss (gradients, glossy cards, glass), dark mode, web fonts beyond the logo, and eyebrow labels over headings.
 
@@ -88,7 +88,7 @@ Rejected on purpose: startup gloss (gradients, glossy cards, glass), dark mode, 
 - Soil for headings and rules, leaf for anything you can tap.
 - One system sans for English and Telugu, with more line height for Telugu.
 - Hairline rules and a paper tone instead of cards and shadows.
-- Every reserved space (ads) is labelled and has its final size, so nothing moves later.
+- No ads. The only promo is the writer's own story, in the paper tone.
 
 ## Colors
 Earth tones from the field: cream paper, soil brown, leaf green, and a warm near-black ink. Light theme only.
@@ -101,7 +101,7 @@ Earth tones from the field: cream paper, soil brown, leaf green, and a warm near
 
 ### Neutral
 - **Cream** (#faf6ef): the page ground everywhere, including the sticky header.
-- **Paper** (#f3ecdf): a step deeper than cream, only for reserved spaces such as ad frames.
+- **Paper** (#f3ecdf): a step deeper than cream, only for the Story card, the one promo space.
 - **Ink** (#1f1a14): body text; excerpts use ink at 80%.
 - **Muted** (#6b5b4a): dates, reading time, handles, labels. Passes AA on cream.
 - **Line** (#e6dccb): hairline dividers between rows, the header and footer edges, frame borders.
@@ -120,22 +120,22 @@ Earth tones from the field: cream paper, soil brown, leaf green, and a warm near
 - **Title** (600, 18px, 1.375; 1.5 when the title is Telugu): story titles in lists and the Next lesson link.
 - **Body** (400, 16px, 1.625): intro lines (18px on home) and excerpts, clamped to two lines in lists.
 - **Meta** (400, 14px, muted): date · minutes, handles, "Written by".
-- **Label** (400, 12px, muted): the "Advertisement" label and the "Next lesson" marker.
+- **Label** (400, 12px, muted): the "Next lesson" marker.
 
 **The Telugu Breathes Rule.** Any title marked `lang="te"` gets line height 1.5, not the English 1.375, because Telugu vowel signs need the room.
 
 ## Layout
 - One centred column, max width 48rem (768px), with a 16px gutter. Designed first for a 375px phone.
 - Page rhythm: 40px above the page header, 32px below it to its rule, 40px between sections, 64px at the bottom before the footer.
-- Story rows have 20px above and below, separated by hairline rules. The list's ad banner row has 24px.
+- Story rows have 20px above and below, separated by hairline rules. Lists hold stories only, with no banners.
 - A post page has no site title header: the back link, then the writer's own design full width, then the frame continues in the column.
 - The header is sticky and 56px tall, so a post's "#section" links can leave room for it.
 
 ## Elevation & Depth
-Flat by rule. There are no `box-shadow` values in the frame. Separation comes from hairline rules (line), a stronger soil-tinted rule under page headers, and the paper tone for reserved spaces.
+Flat by rule. There are no `box-shadow` values in the frame. Separation comes from hairline rules (line), a stronger soil-tinted rule under page headers, and the paper tone for the Story card.
 
 ## Shapes
-- Square-cornered by default. Reserved frames use a gently rounded 4px corner.
+- Square-cornered by default. The Story card uses a gently rounded 4px corner.
 - Avatars are full circles with a hairline ring.
 - Comment controls (outside this document's scope) use pill-rounded buttons.
 
@@ -147,8 +147,8 @@ Quiet and always there. Cream, sticky, 56px, a hairline bottom rule, and the Pac
 ### Story row (`StoryItem`)
 The unit of every list. Optional byline (24px avatar and the writer's name, linking to their page) on lists with several writers; the title in leaf; a two-line excerpt in ink at 80%; then date · minutes in muted. One-line titles get 2px of padding so they stay at least 24px tall to tap.
 
-### Ad frame (`AdSlot`)
-An honest placeholder. A 12px muted "Advertisement" label over a paper-toned frame with a hairline border and 4px corners, at the exact ad size: 300×250 after a post, 320×100 after the 3rd story in a list. Hidden from screen readers while empty.
+### Story card (`StoryCard`)
+The one promo on the site, in place of an ad, after each post and before the writer card. A paper-toned panel with a hairline border and 4px corners: "The WeAtBlog Story" in soil, "From writing code to growing crops.", the New York City to Andhra Pradesh route as a dashed line with a drawn plane, and a leaf link. The whole card is one link.
 
 ### Writer card (`WriterCard`)
 The handshake after a post. A hairline rule above, a 48px avatar, "Written by", the name in soil, and "All stories →" in leaf.
@@ -172,7 +172,7 @@ Keyboard focus is a 2px leaf outline with a 2px offset on every focusable elemen
 - **Do** separate rows with line (#e6dccb) hairlines and page headers with soil at 20%.
 - **Do** give Telugu titles line height 1.5.
 - **Do** keep tap targets at least 24px tall.
-- **Do** reserve ad space at its final size with the "Advertisement" label, so switching ads on moves nothing.
+- **Do** keep promotion to the one Story card after a post; never between stories or inside a post.
 - **Do** keep the frame out of code posts: their markup and CSS render untouched in their shadow root.
 
 ### Don't:

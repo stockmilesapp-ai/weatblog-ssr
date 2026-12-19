@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AdSlot } from "@/components/AdSlot";
 import { CodePost } from "@/components/codePost/CodePost";
 import { Comments } from "@/components/comments/Comments";
 import { NextLesson } from "@/components/NextLesson";
 import { MoreFromWriter, WriterCard } from "@/components/PostEnd";
+import { StoryCard } from "@/components/StoryCard";
 import { getPostPage, listPostParams, parseHandle, type PostPage as PostData } from "@/lib/posts";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -105,7 +105,9 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
 
       <div className="mx-auto max-w-3xl px-4 pb-16">
         {/* Small top margin: the writer's design already ends with its own bottom padding. */}
-        <AdSlot size="inArticle" className="mt-2 mb-10" />
+        <div className="mt-2 mb-10">
+          <StoryCard />
+        </div>
         <WriterCard writer={writer} />
         {next && <NextLesson handle={writer.handle} post={next} />}
         <MoreFromWriter writer={writer} posts={more} />

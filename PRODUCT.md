@@ -34,7 +34,7 @@ Multiple writers publish at `/@handle`. Five pages total: home, `/story`, `/priv
 - Mobile-first, designed primarily for a 375px viewport.
 - Must stay fast and light: minimal JS, no heavy animations, no web fonts except the existing Pacifico logo.
 - Bilingual, but only within post content: posts carry their own EN/Telugu toggle. Site chrome (nav, labels, comments UI) stays English only. Generous line-height needed for Telugu script readability where it appears.
-- Ad slots reserved for future Google AdSense placement without causing layout shift.
+- No Google ads: they would spoil the calm reading frame. The one promo is the writer's own story card after each post. Reader polls and questions inside posts are planned (interactive blocks).
 - Code-post content styling is strictly out of scope for this app's design system — only the surrounding frame (nav, layout, chrome) is designed for those. Rich-text (Tiptap) posts, by contrast, need a first-class long-form article typography system owned by this app (headings, body, lists, blockquotes, images, code blocks, etc., legible in both English and Telugu).
 
 ## Brand Commitments

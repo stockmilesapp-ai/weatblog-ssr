@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Fragment } from "react";
-import { AdListItem, LIST_AD_AFTER } from "@/components/AdSlot";
 import { Avatar } from "@/components/comments/Avatar";
 import { StoryItem } from "@/components/StoryItem";
 import { getWriterPage, listPostParams, parseHandle } from "@/lib/posts";
@@ -38,7 +36,6 @@ export default async function WriterPage({ params }: PageProps<"/[handle]">) {
   const page = await load(params);
   if (!page) notFound();
   const { writer, posts } = page;
-  const adAt = Math.min(LIST_AD_AFTER, posts.length);
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-10 pb-16">
@@ -60,13 +57,9 @@ export default async function WriterPage({ params }: PageProps<"/[handle]">) {
           <p className="mt-3 text-muted">No published stories yet.</p>
         ) : (
           <ul className="mt-2 divide-y divide-line">
-            {posts.map((post, i) => (
-              <Fragment key={post.id}>
-                {i === adAt && <AdListItem />}
-                <StoryItem post={post} writer={writer} />
-              </Fragment>
+            {posts.map((post) => (
+              <StoryItem key={post.id} post={post} writer={writer} />
             ))}
-            {adAt === posts.length && <AdListItem />}
           </ul>
         )}
       </section>
