@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { BlockCard } from "@/components/blocks/BlockCard";
+import { blockSlot, type PublicBlock } from "@/lib/blocks";
 import { runPostScript, scrollToHash, wireAnchorLinks, wireLangSwitch } from "./postRuntime";
 
 type Props = {
@@ -8,6 +11,8 @@ type Props = {
   markup: string;
   /** The post's own script; empty when it has none */
   script: string;
+  /** The questions in the post: each card fills its <slot> in the shadow root */
+  blocks?: PublicBlock[];
 };
 
 /**
@@ -18,8 +23,27 @@ type Props = {
  *
  * Give it key={post.id}: a new post needs a new host element.
  */
-export function CodePost({ markup, script }: Props) {
+export function CodePost({ markup, script, blocks = [] }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const [slots, setSlots] = useState<{ block: PublicBlock; el: HTMLElement }[]>([]);
+
+  // Each card lives in the host's light DOM with slot="…", so the browser shows it where the tag
+  // was. Outside the shadow root it gets the site's styles, not the post's.
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host || !blocks.length) return;
+    const made = blocks.map((block) => {
+      const el = document.createElement("div");
+      el.slot = blockSlot(block.id);
+      host.append(el);
+      return { block, el };
+    });
+    setSlots(made);
+    return () => {
+      made.forEach(({ el }) => el.remove());
+      setSlots([]);
+    };
+  }, [blocks]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -51,11 +75,14 @@ export function CodePost({ markup, script }: Props) {
   // suppressHydrationWarning: the browser has moved the template into a shadow root, so the
   // light DOM no longer matches the server HTML, and that is expected.
   return (
-    <div
-      ref={hostRef}
-      data-code-post=""
-      dangerouslySetInnerHTML={{ __html: markup }}
-      suppressHydrationWarning
-    />
+    <>
+      <div
+        ref={hostRef}
+        data-code-post=""
+        dangerouslySetInnerHTML={{ __html: markup }}
+        suppressHydrationWarning
+      />
+      {slots.map(({ block, el }) => createPortal(<BlockCard block={block} />, el, block.id))}
+    </>
   );
 }

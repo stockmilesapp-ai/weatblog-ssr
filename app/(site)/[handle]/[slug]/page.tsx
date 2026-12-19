@@ -100,7 +100,7 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
       <article className="overflow-x-clip">
         {/* @property does nothing inside a shadow root; registered on the page it reaches the post. */}
         {content.propertyCss && <style>{content.propertyCss}</style>}
-        <CodePost key={post.id} markup={content.markup} script={content.script} />
+        <CodePost key={post.id} markup={content.markup} script={content.script} blocks={page.blocks} />
       </article>
 
       <div className="mx-auto max-w-3xl px-4 pb-16">

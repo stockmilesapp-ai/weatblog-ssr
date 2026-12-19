@@ -122,3 +122,18 @@ export const TYPE_LABELS: Record<BlockType, string> = {
   choice: "Multiple choice",
   question: "Question",
 };
+
+// ---------- on the reader page ----------
+
+/** What a reader's page knows about a block: no owner, no count (results are B4) */
+export type PublicBlock = Pick<Block, "id" | "type" | "question" | "options" | "multiple" | "open">;
+
+/** The shadow-root slot a block's card fills: <slot name="weat-block-ID"> */
+export const blockSlot = (id: string) => `weat-block-${id}`;
+
+export const AGE_LABELS: Record<AgeGroup, string> = {
+  "<25": "Under 25",
+  "25-40": "25–40",
+  "40-60": "40–60",
+  "60+": "Over 60",
+};

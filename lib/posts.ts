@@ -3,6 +3,7 @@ import { cacheLife } from "next/cache";
 import { prepareCodePost, type CodePostContent } from "./codePost";
 import { getDocument, queryPosts, type Doc } from "./firestore";
 import { isTelugu } from "./text";
+import { blockIdsIn, toBlock, type PublicBlock } from "./blocks";
 
 /**
  * Fresh content. The old Studio writes straight to Firestore and can't tell this app that a post
@@ -44,6 +45,8 @@ export type PostPage = {
   };
   /** Sanitized post body, ready for a declarative shadow root, and the post's own script. */
   content: CodePostContent;
+  /** The questions in the post, in order, for the answer cards. */
+  blocks: PublicBlock[];
   /** The same writer's post published right after this one; null on their newest post. */
   next: PostCard | null;
   /** Up to MORE_LIMIT of the writer's other posts, newest first, without this post and `next`. */
@@ -84,6 +87,20 @@ async function getWriter(handle: string): Promise<Writer | null> {
   return { uid, handle, name: text(user.displayName) || `@${handle}`, photo: text(user.photoURL) || null };
 }
 
+/** Most posts have one or two; this keeps a copied-in list from costing many reads. */
+const MAX_BLOCKS = 20;
+
+/** The post's blocks, as a signed-out visitor may read them: only blocks of this published post. */
+async function getPostBlocks(postId: string, html: string): Promise<PublicBlock[]> {
+  const docs = await Promise.all(blockIdsIn(html).slice(0, MAX_BLOCKS).map((id) => getDocument(`blocks/${id}`)));
+  return docs.flatMap((doc) => {
+    const block = doc && doc.data.postId === postId ? toBlock(doc.id, doc.data) : null;
+    if (!block) return [];
+    const { id, type, question, options, multiple, open } = block;
+    return [{ id, type, question, options, multiple, open }];
+  });
+}
+
 const firstImageId = (html: string) => html.match(/data-image-id="([A-Za-z0-9]{20})"/)?.[1] ?? null;
 
 /** Code posts only in v1: rich-text posts show "not available" until they are supported. */
@@ -114,6 +131,7 @@ export async function getPostPage(handle: string, slug: string): Promise<PostPag
   const found = posts[index];
   const body = (await getDocument(`posts/${found.id}/body/main`))?.data;
   if (!body) return null;
+  const blocks = await getPostBlocks(found.id, text(body.html));
 
   return {
     writer,
@@ -122,7 +140,13 @@ export async function getPostPage(handle: string, slug: string): Promise<PostPag
       commentsClosed: found.data.commentsClosed === true,
       shareImageId: text(found.data.coverImageId) || firstImageId(text(body.html)),
     },
-    content: prepareCodePost(text(body.html), text(body.css), text(body.source)),
+    content: prepareCodePost(
+      text(body.html),
+      text(body.css),
+      text(body.source),
+      new Map(blocks.map((block) => [block.id, block])),
+    ),
+    blocks,
     // Newest first, so the post published after this one sits just before it.
     next: index > 0 ? toCard(posts[index - 1]) : null,
     more: posts

@@ -5,10 +5,15 @@ import { FirebaseError } from "firebase/app";
 import {
   GoogleAuthProvider,
   getRedirectResult,
+  linkWithPopup,
+  linkWithRedirect,
   onAuthStateChanged,
+  signInAnonymously,
+  signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
   signOut as firebaseSignOut,
+  updateProfile,
   type User,
 } from "firebase/auth";
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from "firebase/firestore/lite";
@@ -54,6 +59,7 @@ const readIntent = (): SignInIntent =>
  * name/photo if they changed in Google.
  */
 async function ensureUser(user: User): Promise<Viewer> {
+  await fillProfile(user);
   const ref = doc(db, "users", user.uid);
   const snap = await getDoc(ref);
   const name = user.displayName ?? null;
@@ -83,24 +89,74 @@ async function ensureUser(user: User): Promise<Viewer> {
   return { uid: user.uid, name, photo, role: data.role, status: data.status, handle: data.handle ?? null };
 }
 
+/**
+ * Linking an anonymous reader to Google doesn't copy the Google name and photo onto the account,
+ * so comments and answers would have no name. Copy them, and refresh the token: the rules compare
+ * an answer's name and photo with the token's.
+ */
+async function fillProfile(user: User) {
+  const google = user.providerData.find((p) => p.providerId === "google.com");
+  if (!google) return;
+  const changes: { displayName?: string; photoURL?: string } = {};
+  if (!user.displayName && google.displayName) changes.displayName = google.displayName;
+  if (!user.photoURL && google.photoURL) changes.photoURL = google.photoURL;
+  if (!Object.keys(changes).length) return;
+  await updateProfile(user, changes);
+  await user.getIdToken(true);
+}
+
 let started = false;
 
 function start() {
   if (started || typeof window === "undefined") return;
   started = true;
   onAuthStateChanged(auth, (user) => {
-    if (!user) return set({ status: "signed-out", viewer: null });
-    set({ status: "loading" });
-    ensureUser(user).then(
-      (viewer) => set({ status: "signed-in", viewer, error: null }),
-      (error) => {
-        console.error("ensureUser failed", error);
-        set({ status: "signed-out", viewer: null, error: "Couldn't load your account. Please try again." });
-      },
-    );
+    // Someone who only answered a question without signing in has no account here: for the
+    // header, comments and the studio they are signed out.
+    if (!user || user.isAnonymous) return set({ status: "signed-out", viewer: null });
+    loadAccount(user);
   });
   // After a redirect sign-in (popup blocked), any error shows up here
-  getRedirectResult(auth).catch((error) => set({ error: errorMessage(error) }));
+  getRedirectResult(auth).catch((error) => void signInInstead(error).catch((e) => set({ error: errorMessage(e) })));
+}
+
+function loadAccount(user: User) {
+  set({ status: "loading" });
+  ensureUser(user).then(
+    (viewer) => set({ status: "signed-in", viewer, error: null }),
+    (error) => {
+      console.error("ensureUser failed", error);
+      set({ status: "signed-out", viewer: null, error: "Couldn't load your account. Please try again." });
+    },
+  );
+}
+
+/**
+ * Linking an anonymous reader to a Google account that already exists fails: sign in to that
+ * account instead. Their answers from before stay with the anonymous id. Other errors pass on.
+ */
+async function signInInstead(error: unknown) {
+  if (!(error instanceof FirebaseError) || error.code !== "auth/credential-already-in-use") throw error;
+  const credential = GoogleAuthProvider.credentialFromError(error);
+  if (!credential) throw error;
+  await signInWithCredential(auth, credential);
+}
+
+/**
+ * Who answers a question: the signed-in reader, or else a new anonymous session (kept in this
+ * browser by Firebase). Throws when anonymous sign-in is off or the network is down.
+ */
+export async function answeringUser(): Promise<User> {
+  start();
+  await auth.authStateReady();
+  return auth.currentUser ?? (await signInAnonymously(auth)).user;
+}
+
+/** The uid of whoever is signed in now, anonymous or not; null when nobody is. */
+export async function currentUid(): Promise<string | null> {
+  start();
+  await auth.authStateReady();
+  return auth.currentUser?.uid ?? null;
 }
 
 export function useAuth(): AuthState {
@@ -119,18 +175,36 @@ const provider = new GoogleAuthProvider();
 // More than one Google account on the phone: always let the reader choose
 provider.setCustomParameters({ prompt: "select_account" });
 
-/** Popup first, so the reader stays on the page. In-app browsers block popups: redirect instead. */
+/**
+ * Popup first, so the reader stays on the page. In-app browsers block popups: redirect instead.
+ * A reader who answered anonymously is linked to Google, so their answers stay theirs.
+ */
 export async function signIn(intent: SignInIntent = "reader") {
+  start();
   set({ signingIn: true, error: null });
   sessionStorage.setItem(INTENT_KEY, intent);
+  await auth.authStateReady();
+  const anonymous = auth.currentUser?.isAnonymous ? auth.currentUser : null;
   try {
-    await signInWithPopup(auth, provider);
+    if (anonymous) {
+      try {
+        const { user } = await linkWithPopup(anonymous, provider);
+        // The same uid, so Firebase doesn't announce a new sign-in: load the account here, with a
+        // token that now carries the Google name and photo.
+        await user.getIdToken(true);
+        loadAccount(user);
+      } catch (error) {
+        await signInInstead(error);
+      }
+    } else {
+      await signInWithPopup(auth, provider);
+    }
   } catch (error) {
     if (
       error instanceof FirebaseError &&
       (error.code === "auth/popup-blocked" || error.code === "auth/operation-not-supported-in-this-environment")
     ) {
-      await signInWithRedirect(auth, provider);
+      await (anonymous ? linkWithRedirect(anonymous, provider) : signInWithRedirect(auth, provider));
       return;
     }
     set({ error: errorMessage(error) });
@@ -154,7 +228,7 @@ export async function requestWriterRole() {
 }
 
 /** Message for the reader; null when they closed the popup themselves. */
-function errorMessage(error: unknown): string | null {
+export function errorMessage(error: unknown): string | null {
   switch (error instanceof FirebaseError ? error.code : "") {
     case "auth/popup-closed-by-user":
     case "auth/cancelled-popup-request":
@@ -163,7 +237,8 @@ function errorMessage(error: unknown): string | null {
     case "auth/network-request-failed":
       return "Couldn't reach Google. Check your internet connection and try again.";
     case "auth/operation-not-allowed":
-      return "Google sign-in isn't enabled for this site yet.";
+    case "auth/admin-restricted-operation":
+      return "This way of signing in isn't enabled for this site yet.";
     case "auth/unauthorized-domain":
       return "Sign-in isn't allowed from this address.";
     case "auth/user-disabled":
