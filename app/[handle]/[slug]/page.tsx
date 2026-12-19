@@ -1,0 +1,108 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AdSlot } from "@/components/AdSlot";
+import { CodePost } from "@/components/codePost/CodePost";
+import { Comments } from "@/components/comments/Comments";
+import { NextLesson } from "@/components/NextLesson";
+import { getPostPage, listPostParams, parseHandle, type PostPage as PostData } from "@/lib/posts";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
+
+// Recent posts are built ahead of time; any other post is built on its first visit.
+export async function generateStaticParams() {
+  return listPostParams();
+}
+
+type Params = PageProps<"/[handle]/[slug]">["params"];
+
+/** Cached, so the metadata and the page share one Firestore read. */
+async function load(params: Params) {
+  const { handle: segment, slug } = await params;
+  const handle = parseHandle(segment);
+  return handle ? getPostPage(handle, slug) : null;
+}
+
+const postPath = (page: PostData) => `/@${page.writer.handle}/${page.post.slug}`;
+const imagePath = (page: PostData) => (page.post.shareImageId ? `/img/${page.post.shareImageId}` : null);
+
+/** What Google and WhatsApp read: title, description, image, canonical link. */
+export async function generateMetadata({ params }: PageProps<"/[handle]/[slug]">): Promise<Metadata> {
+  const page = await load(params);
+  if (!page) return { title: "Not available" };
+  const { writer, post } = page;
+  const image = imagePath(page);
+  return {
+    title: post.title,
+    description: post.excerpt || undefined,
+    authors: [{ name: writer.name, url: `/@${writer.handle}` }],
+    alternates: { canonical: postPath(page) },
+    openGraph: {
+      type: "article",
+      siteName: SITE_NAME,
+      url: postPath(page),
+      title: post.title,
+      description: post.excerpt || undefined,
+      locale: post.telugu ? "te_IN" : "en_IN",
+      publishedTime: post.publishedAt ?? undefined,
+      // Open Graph wants a full URL here; metadataBase does not apply to this field
+      authors: [new URL(`/@${writer.handle}`, SITE_URL).href],
+      images: image ? [{ url: image, alt: post.title }] : undefined,
+    },
+    twitter: { card: image ? "summary_large_image" : "summary" },
+  };
+}
+
+/** Structured data, so search engines know this is an article, by whom and when. */
+function articleJsonLd(page: PostData) {
+  const { writer, post } = page;
+  const image = imagePath(page);
+  const json = {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: post.title,
+    description: post.excerpt || undefined,
+    inLanguage: post.telugu ? "te" : "en",
+    datePublished: post.publishedAt ?? undefined,
+    url: new URL(postPath(page), SITE_URL).href,
+    mainEntityOfPage: new URL(postPath(page), SITE_URL).href,
+    image: image ? new URL(image, SITE_URL).href : undefined,
+    author: { "@type": "Person", name: writer.name, url: new URL(`/@${writer.handle}`, SITE_URL).href },
+    publisher: { "@type": "Organization", name: SITE_NAME, url: SITE_URL.href },
+  };
+  // "<" escaped, so text in a title can't close the script tag
+  return JSON.stringify(json).replace(/</g, "\\u003c");
+}
+
+export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">) {
+  const page = await load(params);
+  if (!page) notFound();
+  const { writer, post, content, next } = page;
+
+  return (
+    <main className="flex-1">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: articleJsonLd(page) }} />
+      <nav aria-label="Breadcrumb" className="mx-auto max-w-3xl px-4 py-3">
+        <Link
+          href={`/@${writer.handle}`}
+          className="text-sm font-semibold text-leaf underline-offset-4 hover:underline"
+        >
+          ← All stories by {writer.name}
+        </Link>
+      </nav>
+
+      {/* The writer's own design, full width, with its own title: no site title header.
+          overflow-x-clip: nothing wide inside the post can make the page scroll sideways. */}
+      <article className="overflow-x-clip">
+        {/* @property does nothing inside a shadow root; registered on the page it reaches the post. */}
+        {content.propertyCss && <style>{content.propertyCss}</style>}
+        <CodePost key={post.id} markup={content.markup} script={content.script} />
+      </article>
+
+      <div className="mx-auto max-w-3xl px-4 pb-16">
+        <AdSlot size="inArticle" />
+        {next && <NextLesson handle={writer.handle} post={next} />}
+        <Comments postId={post.id} postOwnerUid={writer.uid} closed={post.commentsClosed} />
+      </div>
+    </main>
+  );
+}

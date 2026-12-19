@@ -1,26 +1,78 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * WeAtBlog brand: light theme only (no dark mode, no theme switcher).
+ * Locked colours: cream #faf6ef, soil #6b4423, leaf #3f7d3a.
+ * Contrast on cream: ink 15:1, soil 7.8:1, muted 6:1, leaf 4.6:1 (all WCAG AA for body text).
+ */
+@theme {
+  --color-cream: #faf6ef;
+  --color-soil: #6b4423;
+  --color-leaf: #3f7d3a;
+  --color-ink: #1f1a14;
+  --color-muted: #6b5b4a;
+  --color-line: #e6dccb;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Telugu", sans-serif;
+  --font-logo: var(--font-pacifico), cursive;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
+/* In the base layer, so Tailwind utilities (text-soil, etc.) can override these. */
+@layer base {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    color-scheme: light;
+  }
+
+  body {
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a {
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-leaf);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* ---------- Comments (same colour names as the old app; light values only) ---------- */
+@theme {
+  --color-comment-red: #b42318;
+  --color-comment-saffron: #c2410c;
+  --color-comment-green: #15803d;
+  --color-comment-blue: #1d4ed8;
+  --color-comment-purple: #7e22ce;
+  --color-comment-soil: #7c4a1e;
+}
+
+@layer components {
+  [data-color="red"] { color: var(--color-comment-red); }
+  [data-color="saffron"] { color: var(--color-comment-saffron); }
+  [data-color="green"] { color: var(--color-comment-green); }
+  [data-color="blue"] { color: var(--color-comment-blue); }
+  [data-color="purple"] { color: var(--color-comment-purple); }
+  [data-color="soil"] { color: var(--color-comment-soil); }
+
+  .comment-body p,
+  .comment-body ul,
+  .comment-body ol { margin-block: 0.25rem; }
+  .comment-body ul { list-style: disc; padding-inline-start: 1.25rem; }
+  .comment-body ol { list-style: decimal; padding-inline-start: 1.25rem; }
+  .comment-body a { color: var(--color-leaf); text-decoration: underline; text-underline-offset: 2px; }
+  /* Outside link: a small sign that it opens a new tab */
+  .comment-body a[target="_blank"]::after { content: " ↗"; font-size: 0.8em; }
+  .comment-body:lang(te), .comment-body :lang(te) { line-height: 1.9; }
+
+  .tiptap p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    color: var(--color-muted);
+    float: left;
+    pointer-events: none;
+    height: 0;
+  }
 }

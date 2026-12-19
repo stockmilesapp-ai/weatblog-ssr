@@ -1,0 +1,69 @@
+import "server-only";
+import { firebaseConfig } from "./firebaseConfig";
+
+type Value = {
+  stringValue?: string;
+  integerValue?: string;
+  doubleValue?: number;
+  booleanValue?: boolean;
+  timestampValue?: string;
+  bytesValue?: string;
+  arrayValue?: { values?: Value[] };
+  mapValue?: { fields?: Record<string, Value> };
+};
+
+type RawDoc = { name: string; fields?: Record<string, Value> };
+
+export type Doc = { id: string; data: Record<string, unknown> };
+
+const emulator = process.env.FIRESTORE_EMULATOR_HOST;
+const root = `${emulator ? `http://${emulator}` : "https://firestore.googleapis.com"}/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents`;
+
+function decode(value: Value): unknown {
+  if (value.integerValue !== undefined) return Number(value.integerValue);
+  if (value.arrayValue) return (value.arrayValue.values ?? []).map(decode);
+  if (value.mapValue) return decodeFields(value.mapValue.fields);
+  return value.stringValue ?? value.doubleValue ?? value.booleanValue ?? value.timestampValue ?? value.bytesValue ?? null;
+}
+
+function decodeFields(fields: Record<string, Value> = {}) {
+  return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, decode(value)]));
+}
+
+const toDoc = (raw: RawDoc): Doc => ({ id: raw.name.split("/").pop()!, data: decodeFields(raw.fields) });
+
+/** Reads as a signed-out visitor, so the rules decide what is public. Null when missing or private. */
+export async function getDocument(path: string): Promise<Doc | null> {
+  const res = await fetch(`${root}/${path}?key=${firebaseConfig.apiKey}`);
+  if (res.status === 404 || res.status === 403) return null;
+  if (!res.ok) throw new Error(`Firestore read failed: ${res.status}`);
+  return toDoc(await res.json());
+}
+
+export async function queryPosts(
+  equals: Record<string, string>,
+  { newestFirst = false, limit }: { newestFirst?: boolean; limit: number },
+): Promise<Doc[]> {
+  const res = await fetch(`${root}:runQuery?key=${firebaseConfig.apiKey}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: "posts" }],
+        where: {
+          compositeFilter: {
+            op: "AND",
+            filters: Object.entries(equals).map(([fieldPath, stringValue]) => ({
+              fieldFilter: { field: { fieldPath }, op: "EQUAL", value: { stringValue } },
+            })),
+          },
+        },
+        ...(newestFirst && { orderBy: [{ field: { fieldPath: "publishedAt" }, direction: "DESCENDING" }] }),
+        limit,
+      },
+    }),
+  });
+  if (!res.ok) throw new Error(`Firestore query failed: ${res.status}`);
+  const rows: { document?: RawDoc }[] = await res.json();
+  return rows.flatMap((row) => (row.document ? [toDoc(row.document)] : []));
+}

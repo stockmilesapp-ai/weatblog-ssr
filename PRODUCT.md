@@ -41,7 +41,7 @@ Multiple writers publish at `/@handle`. Five pages total: home, `/story`, `/priv
 Name: WeAtBlog ("We At Blog"). Existing Pacifico-font logo (only web font permitted). Locked brand colors: soil `#6b4423`, leaf `#3f7d3a`, cream `#faf6ef`. Light theme only — no dark mode, no theme switcher (the old app's `ThemeSelect` is intentionally dropped); cream background throughout. Site chrome (header, nav, buttons, labels like "All stories", comments UI) is English only — only post content is bilingual, with posts carrying their own EN/Telugu toggle inside the post.
 
 ## Evidence on Hand
-Existing Firestore project named "weatblog" holds post data. Existing React app repo `weatblog-web` is the reference implementation for data access, post rendering (`src/features/posts`, `PostHtml`, `CustomHtmlView`, `postScript.ts`/`weatPostRoot`), and comments (`src/features/comments`) — not present on this machine; consult it (or its schema/behavior as relayed by the user) before building data access or comment logic here. No other demos, press, or testimonials.
+Existing Firestore project named "weatblog" holds post data. Existing React app repo `weatblog-web` is the reference implementation for data access, post rendering (`src/features/posts`, `PostHtml`, `CustomHtmlView`, `postScript.ts`/`weatPostRoot`), and comments (`src/features/comments`). It is checked out at `../weatblog`: read it for reference only, never edit files there. Posts have no series or order field, and comments have no replies. No other demos, press, or testimonials.
 
 ## Product Principles
 1. Readability over decoration — big, legible text and generous spacing, especially for Telugu.
