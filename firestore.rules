@@ -480,5 +480,166 @@ service cloud.firestore {
           && (resource == null || get(postPath(postId)).data.ownerUid == request.auth.uid);
       }
     }
+
+    // ---------- blocks/{blockId} ----------
+    // Interactive blocks inside a post: a poll, a multiple choice or a question.
+    // { ownerUid, postId, type, question, options, multiple, open, answers, createdAt, updatedAt }
+    // options: labels (rules can't check a list of maps). An answer's choices must be labels
+    // from it, and options are locked once anyone has answered, so answers keep their meaning.
+    //   responses/{uid}     one answer per person (Google or anonymous)
+    //   demographics/{uid}  the reader's optional age group: only the block's owner reads it
+
+    match /blocks/{blockId} {
+
+      function blockPath() {
+        return /databases/$(database)/documents/blocks/$(blockId);
+      }
+
+      function responsePath(uid) {
+        return /databases/$(database)/documents/blocks/$(blockId)/responses/$(uid);
+      }
+
+      function isValidBlock(data) {
+        let keys = ['ownerUid', 'postId', 'type', 'question', 'options', 'multiple', 'open', 'answers',
+          'createdAt', 'updatedAt'];
+        return data.keys().hasOnly(keys) && data.keys().hasAll(keys)
+          && data.type in ['poll', 'choice', 'question']
+          && data.question is string && data.question.size() > 0 && data.question.size() <= 300
+          && data.options is list && data.options.size() <= 10
+          && (data.type == 'question' ? data.options.size() == 0 : data.options.size() >= 2)
+          && data.multiple is bool && (data.type == 'choice' || data.multiple == false)
+          && data.open is bool
+          && data.answers is int && data.answers >= 0
+          && data.updatedAt == request.time;
+      }
+
+      // The question is part of the post: everyone once it's published, the owner always.
+      // (A missing post makes get() an error, which counts as no.)
+      allow read: if (signedIn() && resource.data.ownerUid == request.auth.uid)
+        || get(postPath(resource.data.postId)).data.status == 'published';
+
+      // For your own post, or one not saved yet (a new post's blocks come before its first save).
+      allow create: if isActiveWriter()
+        && isPostId(blockId)
+        && isPostId(request.resource.data.postId)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.answers == 0
+        && request.resource.data.createdAt == request.time
+        && isValidBlock(request.resource.data)
+        && (!exists(postPath(request.resource.data.postId))
+          || get(postPath(request.resource.data.postId)).data.ownerUid == request.auth.uid);
+
+      // The owner: open or close any time; the question and options only while nobody has
+      // answered; the count only downwards (when they delete answers).
+      function isOwnerUpdate() {
+        let before = resource.data;
+        let after = request.resource.data;
+        return signedIn() && before.ownerUid == request.auth.uid
+          && after.ownerUid == before.ownerUid
+          && after.postId == before.postId
+          && after.type == before.type
+          && after.createdAt == before.createdAt
+          && (before.answers == 0
+            || (after.question == before.question && after.options == before.options
+              && after.multiple == before.multiple))
+          && after.answers <= before.answers
+          && isValidBlock(after);
+      }
+
+      // A reader's answer moves the count by exactly one, in the same batch as the answer:
+      // up when it's added, down when they remove it.
+      function isCountChange() {
+        let me = responsePath(request.auth.uid);
+        return signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers'])
+          && ((request.resource.data.answers == resource.data.answers + 1 && !exists(me) && existsAfter(me))
+            || (request.resource.data.answers == resource.data.answers - 1 && exists(me) && !existsAfter(me)));
+      }
+
+      allow update: if isOwnerUpdate() || isCountChange();
+
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+
+      match /responses/{uid} {
+
+        function theBlock() {
+          return get(blockPath()).data;
+        }
+
+        function isBlockOwner() {
+          return signedIn() && theBlock().ownerUid == request.auth.uid;
+        }
+
+        // Open, on a published post, and not a blocked account (anonymous readers have no users doc)
+        function canAnswer(block) {
+          return block.open == true
+            && get(postPath(block.postId)).data.status == 'published'
+            && (!exists(userPath(request.auth.uid))
+              || get(userPath(request.auth.uid)).data.status != 'blocked');
+        }
+
+        // Name and photo come from the Google sign-in token, so nobody answers as someone else.
+        // An anonymous reader has neither and shows as "Reader".
+        function isValidResponse(data, block) {
+          let token = request.auth.token;
+          let anon = token.firebase.sign_in_provider == 'anonymous';
+          let keys = ['anonymous', 'name', 'photo', 'choices', 'text', 'hidden', 'createdAt'];
+          return data.keys().hasOnly(keys) && data.keys().hasAll(keys)
+            && data.anonymous == anon
+            && data.name == (anon ? null : token.get('name', null))
+            && data.photo == (anon ? null : token.get('picture', null))
+            && data.hidden == false
+            && data.createdAt == request.time
+            && (block.type == 'question'
+              ? data.text is string && data.text.size() > 0 && data.text.size() <= 280
+                && data.choices == []
+              : data.text == null
+                && data.choices is list && data.choices.size() >= 1
+                && data.choices.hasOnly(block.options)
+                && data.choices.toSet().size() == data.choices.size()
+                && (block.multiple || data.choices.size() == 1));
+        }
+
+        // Others' answers: once you've answered, if you own the block, or once it's closed.
+        // Hidden answers only for the owner, so a reader's query must ask for hidden == false.
+        allow read: if isSelf(uid)
+          || isBlockOwner()
+          || (resource.data.hidden == false
+            && get(postPath(theBlock().postId)).data.status == 'published'
+            && (theBlock().open == false || (signedIn() && exists(responsePath(request.auth.uid)))));
+
+        allow create: if isSelf(uid)
+          && canAnswer(theBlock())
+          && isValidResponse(request.resource.data, theBlock())
+          && getAfter(blockPath()).data.answers == theBlock().answers + 1;
+
+        // Only the owner, and only to hide or show an answer
+        allow update: if isBlockOwner()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden'])
+          && request.resource.data.hidden is bool;
+
+        // Your own (the count goes down with it), or the owner's clean-up
+        allow delete: if isBlockOwner()
+          || (isSelf(uid) && getAfter(blockPath()).data.answers == theBlock().answers - 1);
+      }
+
+      match /demographics/{uid} {
+
+        allow read: if signedIn() && get(blockPath()).data.ownerUid == request.auth.uid;
+
+        // Optional, your own, one of four groups, and only with an answer
+        allow create: if isSelf(uid)
+          && existsAfter(responsePath(uid))
+          && request.resource.data.keys().hasOnly(['ageGroup', 'createdAt'])
+          && request.resource.data.keys().hasAll(['ageGroup', 'createdAt'])
+          && request.resource.data.ageGroup in ['<25', '25-40', '40-60', '60+']
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isSelf(uid)
+          || (signedIn() && get(blockPath()).data.ownerUid == request.auth.uid);
+      }
+    }
   }
 }

@@ -1,0 +1,316 @@
+// Rules tests for the interactive blocks, against the Firestore emulator only.
+//
+//   npm run test:rules        (starts its own emulator, runs this, stops it)
+//
+// It uses its own project id, loads the current firestore.rules into it and clears only that
+// project's data, so the studio seed (demo-weatblog) is never touched. Requests carry unsigned
+// test tokens, which only the emulator accepts. No packages: plain fetch.
+import { readFile } from "node:fs/promises";
+
+const HOST = process.env.FIRESTORE_EMULATOR_HOST ?? "";
+if (!/^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(HOST)) {
+  console.error("test-rules: FIRESTORE_EMULATOR_HOST must point at a local emulator.");
+  process.exit(1);
+}
+const PROJECT = "demo-weatblog-rules";
+const ROOT = `http://${HOST}/v1/projects/${PROJECT}/databases/(default)/documents`;
+const NAME = `projects/${PROJECT}/databases/(default)/documents`;
+
+// ---------- emulator setup ----------
+
+// RULES_FILE: test another copy (used to check that the tests catch a broken rule)
+const rules = await readFile(process.env.RULES_FILE ?? new URL("../firestore.rules", import.meta.url), "utf8");
+const load = await fetch(`http://${HOST}/emulator/v1/projects/${PROJECT}:securityRules`, {
+  method: "PUT",
+  body: JSON.stringify({ rules: { files: [{ name: "firestore.rules", content: rules }] } }),
+});
+if (!load.ok) {
+  console.error("test-rules: the emulator refused firestore.rules:\n", await load.text());
+  process.exit(1);
+}
+await fetch(`http://${HOST}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: "DELETE" });
+
+// ---------- tokens ----------
+
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+function token(uid, { anonymous = false, name = null, picture = null } = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  const claims = {
+    iss: `https://securetoken.google.com/${PROJECT}`,
+    aud: PROJECT,
+    auth_time: now,
+    iat: now,
+    exp: now + 3600,
+    sub: uid,
+    user_id: uid,
+    firebase: { sign_in_provider: anonymous ? "anonymous" : "google.com", identities: {} },
+    ...(name ? { name } : {}),
+    ...(picture ? { picture } : {}),
+  };
+  return `${b64({ alg: "none", typ: "JWT" })}.${b64(claims)}.`;
+}
+
+const OWNER = "owner"; // the emulator's admin: skips the rules, for setting up only
+const as = {
+  writer: token("writer", { name: "Test Writer" }),
+  other: token("otherWriter", { name: "Other Writer" }),
+  pending: token("pendingWriter", { name: "Pending Writer" }),
+  reader: token("reader", { name: "Rani Reader", picture: "https://example.com/rani.jpg" }),
+  reader2: token("reader2", { name: "Ravi Reader" }),
+  blocked: token("blockedUser", { name: "Blocked User" }),
+  anon: token("anonReader", { anonymous: true }),
+  anon2: token("anonReader2", { anonymous: true }),
+  none: null,
+};
+
+// ---------- REST helpers ----------
+
+const encode = (value) => {
+  if (value === null) return { nullValue: null };
+  if (typeof value === "boolean") return { booleanValue: value };
+  if (typeof value === "number") return { integerValue: String(value) };
+  if (Array.isArray(value)) return { arrayValue: { values: value.map(encode) } };
+  return { stringValue: String(value) };
+};
+const fields = (data) => Object.fromEntries(Object.entries(data).map(([k, v]) => [k, encode(v)]));
+const headers = (t) => ({ "Content-Type": "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) });
+
+const now = (...paths) => paths.map((fieldPath) => ({ fieldPath, setToServerValue: "REQUEST_TIME" }));
+
+/** A whole document, with the given fields set to the server's time */
+const set = (path, data, times = []) => ({
+  update: { name: `${NAME}/${path}`, fields: fields(data) },
+  updateTransforms: now(...times),
+});
+/** Only some fields, on an existing document */
+const patch = (path, data, times = []) => ({
+  update: { name: `${NAME}/${path}`, fields: fields(data) },
+  updateMask: { fieldPaths: [...Object.keys(data)] },
+  updateTransforms: now(...times),
+  currentDocument: { exists: true },
+});
+const create = (path, data, times = []) => ({ ...set(path, data, times), currentDocument: { exists: false } });
+const del = (path) => ({ delete: `${NAME}/${path}` });
+/** answers += by, as the app does it (increment) */
+const count = (blockId, by) => ({
+  update: { name: `${NAME}/blocks/${blockId}`, fields: {} },
+  updateMask: { fieldPaths: [] },
+  updateTransforms: [{ fieldPath: "answers", increment: { integerValue: String(by) } }],
+  currentDocument: { exists: true },
+});
+
+/**
+ * true: allowed. false: refused by the rules (PERMISSION_DENIED). Anything else (a malformed
+ * request, a missing document) throws, so a broken test can't pass as "refused".
+ */
+async function outcome(res) {
+  if (res.ok) return true;
+  const body = await res.text();
+  if (res.status === 403 && body.includes("PERMISSION_DENIED")) return false;
+  throw new Error(`unexpected ${res.status}: ${body.slice(0, 300)}`);
+}
+async function commit(t, writes) {
+  return outcome(await fetch(`${ROOT}:commit`, { method: "POST", headers: headers(t), body: JSON.stringify({ writes }) }));
+}
+async function read(t, path) {
+  return outcome(await fetch(`${ROOT}/${path}`, { headers: headers(t) }));
+}
+/** Lists a block's responses, optionally only the ones not hidden */
+async function list(t, blockId, sub = "responses", { visibleOnly = false } = {}) {
+  const structuredQuery = {
+    from: [{ collectionId: sub }],
+    ...(visibleOnly
+      ? { where: { fieldFilter: { field: { fieldPath: "hidden" }, op: "EQUAL", value: { booleanValue: false } } } }
+      : {}),
+  };
+  const res = await fetch(`${ROOT}/blocks/${blockId}:runQuery`, {
+    method: "POST",
+    headers: headers(t),
+    body: JSON.stringify({ structuredQuery }),
+  });
+  if (!res.ok) return outcome(res);
+  const rows = await res.json();
+  const error = rows.find((row) => row.error)?.error;
+  if (!error) return true;
+  if (error.status === "PERMISSION_DENIED") return false;
+  throw new Error(`unexpected query error: ${JSON.stringify(error).slice(0, 300)}`);
+}
+
+let passed = 0;
+const failed = [];
+async function expect(allowed, label, attempt) {
+  try {
+    const ok = await attempt;
+    if (ok === allowed) passed++;
+    else failed.push(`${allowed ? "should be allowed" : "should be refused"}: ${label}`);
+  } catch (error) {
+    failed.push(`broken test: ${label} (${error.message})`);
+  }
+}
+const allow = (label, attempt) => expect(true, label, attempt);
+const refuse = (label, attempt) => expect(false, label, attempt);
+
+// ---------- data the rules read (written as the admin) ----------
+
+const PUB = "publishedpost0000001";
+const DRAFT = "draftpost00000000001";
+const OTHERS = "otherspost0000000001";
+const NEWPOST = "newpost0000000000001"; // not saved yet
+
+await commit(OWNER, [
+  set("users/writer", { role: "writer", status: "active" }),
+  set("users/otherWriter", { role: "writer", status: "active" }),
+  set("users/pendingWriter", { role: "writer", status: "pending" }),
+  set("users/reader", { role: "reader", status: "active" }),
+  set("users/reader2", { role: "reader", status: "active" }),
+  set("users/blockedUser", { role: "reader", status: "blocked" }),
+  set(`posts/${PUB}`, { ownerUid: "writer", status: "published" }),
+  set(`posts/${DRAFT}`, { ownerUid: "writer", status: "draft" }),
+  set(`posts/${OTHERS}`, { ownerUid: "otherWriter", status: "published" }),
+]);
+
+const block = (postId, type, options, extra = {}) => ({
+  ownerUid: "writer",
+  postId,
+  type,
+  question: "Which crop this season?",
+  options,
+  multiple: false,
+  open: true,
+  answers: 0,
+  ...extra,
+});
+const POLL = "pollblock00000000001";
+const CHOICE = "choiceblock000000001";
+const QUESTION = "questionblock0000001";
+const DRAFTBLOCK = "draftblock0000000001";
+const NEWBLOCK = "newblock000000000001";
+
+// ---------- blocks ----------
+
+await allow("a writer creates a poll on their published post",
+  commit(as.writer, [create(`blocks/${POLL}`, block(PUB, "poll", ["Paddy", "Cotton"]), ["createdAt", "updatedAt"])]));
+await allow("a writer creates a multiple choice block",
+  commit(as.writer, [create(`blocks/${CHOICE}`, block(PUB, "choice", ["Neem", "Cow dung", "Compost"], { multiple: true }), ["createdAt", "updatedAt"])]));
+await allow("a writer creates a question block",
+  commit(as.writer, [create(`blocks/${QUESTION}`, block(PUB, "question", []), ["createdAt", "updatedAt"])]));
+await allow("a writer creates a block on their draft post",
+  commit(as.writer, [create(`blocks/${DRAFTBLOCK}`, block(DRAFT, "poll", ["Yes", "No"]), ["createdAt", "updatedAt"])]));
+await allow("a writer creates a block for a post not saved yet",
+  commit(as.writer, [create(`blocks/${NEWBLOCK}`, block(NEWPOST, "poll", ["Yes", "No"]), ["createdAt", "updatedAt"])]));
+await refuse("a reader creates a block",
+  commit(as.reader, [create("blocks/readerblock000000001", { ...block(PUB, "poll", ["A", "B"]), ownerUid: "reader" }, ["createdAt", "updatedAt"])]));
+await refuse("a pending writer creates a block",
+  commit(as.pending, [create("blocks/pendingblock00000001", { ...block(NEWPOST, "poll", ["A", "B"]), ownerUid: "pendingWriter" }, ["createdAt", "updatedAt"])]));
+await refuse("a writer creates a block on another writer's post",
+  commit(as.writer, [create("blocks/stealblock0000000001", block(OTHERS, "poll", ["A", "B"]), ["createdAt", "updatedAt"])]));
+await refuse("a poll allows several choices",
+  commit(as.writer, [create("blocks/badblock000000000001", block(PUB, "poll", ["A", "B"], { multiple: true }), ["createdAt", "updatedAt"])]));
+await refuse("a poll has one option",
+  commit(as.writer, [create("blocks/badblock000000000002", block(PUB, "poll", ["A"]), ["createdAt", "updatedAt"])]));
+await refuse("a block starts with answers already counted",
+  commit(as.writer, [create("blocks/badblock000000000003", block(PUB, "poll", ["A", "B"], { answers: 5 }), ["createdAt", "updatedAt"])]));
+
+await allow("anyone reads a published post's block", read(as.none, `blocks/${POLL}`));
+await refuse("a signed-out visitor reads a draft post's block", read(as.none, `blocks/${DRAFTBLOCK}`));
+await allow("the owner reads their draft post's block", read(as.writer, `blocks/${DRAFTBLOCK}`));
+
+// ---------- answering ----------
+
+const answer = (data) => ({ anonymous: false, name: null, photo: null, choices: [], text: null, hidden: false, ...data });
+const rani = { name: "Rani Reader", photo: "https://example.com/rani.jpg" };
+
+await refuse("an answer without moving the count",
+  commit(as.reader, [create(`blocks/${POLL}/responses/reader`, answer({ ...rani, choices: ["Paddy"] }), ["createdAt"])]));
+await refuse("an answer that moves the count by two",
+  commit(as.reader, [create(`blocks/${POLL}/responses/reader`, answer({ ...rani, choices: ["Paddy"] }), ["createdAt"]), count(POLL, 2)]));
+await refuse("an answer with someone else's name",
+  commit(as.reader2, [create(`blocks/${POLL}/responses/reader2`, answer({ name: "Rani Reader", choices: ["Paddy"] }), ["createdAt"]), count(POLL, 1)]));
+await refuse("an answer in someone else's place",
+  commit(as.reader, [create(`blocks/${POLL}/responses/reader2`, answer({ ...rani, choices: ["Paddy"] }), ["createdAt"]), count(POLL, 1)]));
+await refuse("a choice that isn't one of the options",
+  commit(as.reader, [create(`blocks/${POLL}/responses/reader`, answer({ ...rani, choices: ["Wheat"] }), ["createdAt"]), count(POLL, 1)]));
+await refuse("two choices on a poll",
+  commit(as.reader, [create(`blocks/${POLL}/responses/reader`, answer({ ...rani, choices: ["Paddy", "Cotton"] }), ["createdAt"]), count(POLL, 1)]));
+await allow("a Google reader answers the poll",
+  commit(as.reader, [create(`blocks/${POLL}/responses/reader`, answer({ ...rani, choices: ["Paddy"] }), ["createdAt"]), count(POLL, 1)]));
+await refuse("the same reader answers again",
+  commit(as.reader, [set(`blocks/${POLL}/responses/reader`, answer({ ...rani, choices: ["Cotton"] }), ["createdAt"]), count(POLL, 1)]));
+await refuse("an anonymous reader answers with a name",
+  commit(as.anon, [create(`blocks/${POLL}/responses/anonReader`, answer({ anonymous: false, name: "Someone", choices: ["Cotton"] }), ["createdAt"]), count(POLL, 1)]));
+await allow("an anonymous reader answers the poll",
+  commit(as.anon, [create(`blocks/${POLL}/responses/anonReader`, answer({ anonymous: true, choices: ["Cotton"] }), ["createdAt"]), count(POLL, 1)]));
+await allow("two choices on a multiple choice block",
+  commit(as.reader, [create(`blocks/${CHOICE}/responses/reader`, answer({ ...rani, choices: ["Neem", "Compost"] }), ["createdAt"]), count(CHOICE, 1)]));
+await refuse("the same choice twice",
+  commit(as.anon, [create(`blocks/${CHOICE}/responses/anonReader`, answer({ anonymous: true, choices: ["Neem", "Neem"] }), ["createdAt"]), count(CHOICE, 1)]));
+await allow("a written answer to a question",
+  commit(as.reader, [create(`blocks/${QUESTION}/responses/reader`, answer({ ...rani, text: "Paddy, after the first rain." }), ["createdAt"]), count(QUESTION, 1)]));
+await refuse("a written answer over 280 characters",
+  commit(as.anon, [create(`blocks/${QUESTION}/responses/anonReader`, answer({ anonymous: true, text: "x".repeat(281) }), ["createdAt"]), count(QUESTION, 1)]));
+await refuse("answering a block on a draft post",
+  commit(as.reader, [create(`blocks/${DRAFTBLOCK}/responses/reader`, answer({ ...rani, choices: ["Yes"] }), ["createdAt"]), count(DRAFTBLOCK, 1)]));
+await refuse("a blocked account answers",
+  commit(as.blocked, [create(`blocks/${POLL}/responses/blockedUser`, answer({ name: "Blocked User", choices: ["Paddy"] }), ["createdAt"]), count(POLL, 1)]));
+
+// ---------- reading answers ----------
+
+await refuse("a reader who hasn't answered lists the answers", list(as.reader2, POLL, "responses", { visibleOnly: true }));
+await refuse("a signed-out visitor lists an open block's answers", list(as.none, POLL, "responses", { visibleOnly: true }));
+await allow("a reader who answered lists the answers", list(as.reader, POLL, "responses", { visibleOnly: true }));
+await refuse("a reader who answered lists hidden answers too", list(as.reader, POLL, "responses"));
+await allow("the owner lists every answer", list(as.writer, POLL, "responses"));
+
+await refuse("a reader hides someone's answer", commit(as.reader, [patch(`blocks/${POLL}/responses/anonReader`, { hidden: true })]));
+await refuse("the owner changes an answer's choice", commit(as.writer, [patch(`blocks/${POLL}/responses/anonReader`, { choices: ["Paddy"] })]));
+await allow("the owner hides an answer", commit(as.writer, [patch(`blocks/${POLL}/responses/anonReader`, { hidden: true })]));
+await refuse("another reader reads the hidden answer", read(as.reader, `blocks/${POLL}/responses/anonReader`));
+await allow("the person who wrote it still reads their hidden answer", read(as.anon, `blocks/${POLL}/responses/anonReader`));
+
+// ---------- the owner changing a block ----------
+
+await refuse("the owner changes the options after answers",
+  commit(as.writer, [patch(`blocks/${POLL}`, { options: ["Paddy", "Maize"] }, ["updatedAt"])]));
+await refuse("a reader closes the block", commit(as.reader, [patch(`blocks/${POLL}`, { open: false }, ["updatedAt"])]));
+await refuse("the owner raises the count", commit(as.writer, [patch(`blocks/${POLL}`, { answers: 9 }, ["updatedAt"])]));
+await allow("the owner changes the question before any answers",
+  commit(as.writer, [patch(`blocks/${NEWBLOCK}`, { question: "Rain this week?", options: ["Yes", "No", "Not sure"] }, ["updatedAt"])]));
+await allow("the owner closes the block", commit(as.writer, [patch(`blocks/${POLL}`, { open: false }, ["updatedAt"])]));
+await refuse("answering a closed block",
+  commit(as.reader2, [create(`blocks/${POLL}/responses/reader2`, answer({ name: "Ravi Reader", choices: ["Paddy"] }), ["createdAt"]), count(POLL, 1)]));
+await allow("a signed-out visitor lists a closed block's answers", list(as.none, POLL, "responses", { visibleOnly: true }));
+
+// ---------- age groups ----------
+
+await allow("a reader gives their age group with an answer",
+  commit(as.reader, [create(`blocks/${CHOICE}/demographics/reader`, { ageGroup: "25-40" }, ["createdAt"])]));
+await refuse("an age group that isn't one of the four",
+  commit(as.reader, [create(`blocks/${QUESTION}/demographics/reader`, { ageGroup: "33" }, ["createdAt"])]));
+await refuse("an age group without an answer",
+  commit(as.anon2, [create(`blocks/${CHOICE}/demographics/anonReader2`, { ageGroup: "<25" }, ["createdAt"])]));
+await refuse("another reader reads the age groups", list(as.reader2, CHOICE, "demographics"));
+await refuse("the reader reads the age groups", list(as.reader, CHOICE, "demographics"));
+await allow("the owner reads the age groups", list(as.writer, CHOICE, "demographics"));
+
+// ---------- removing an answer ----------
+
+await refuse("a reader removes someone else's answer",
+  commit(as.reader2, [del(`blocks/${CHOICE}/responses/reader`), count(CHOICE, -1)]));
+await refuse("a reader removes their answer without lowering the count",
+  commit(as.reader, [del(`blocks/${CHOICE}/responses/reader`)]));
+await allow("a reader removes their answer and age group",
+  commit(as.reader, [del(`blocks/${CHOICE}/responses/reader`), del(`blocks/${CHOICE}/demographics/reader`), count(CHOICE, -1)]));
+await allow("after removing it, the reader can answer again",
+  commit(as.reader, [create(`blocks/${CHOICE}/responses/reader`, answer({ ...rani, choices: ["Neem"] }), ["createdAt"]), count(CHOICE, 1)]));
+
+// ---------- deleting a block ----------
+
+await refuse("another writer deletes the block", commit(as.other, [del(`blocks/${QUESTION}`)]));
+await allow("the owner deletes a block's answers and then the block",
+  commit(as.writer, [del(`blocks/${QUESTION}/responses/reader`), del(`blocks/${QUESTION}`)]));
+
+// ---------- result ----------
+
+console.log(`test-rules: ${passed} passed, ${failed.length} failed`);
+for (const line of failed) console.log(`  ✗ ${line}`);
+process.exit(failed.length ? 1 : 0);
