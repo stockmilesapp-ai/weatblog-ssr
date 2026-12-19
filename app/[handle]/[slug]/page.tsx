@@ -89,7 +89,7 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
       <nav aria-label="Breadcrumb" className="mx-auto max-w-3xl px-4 py-3">
         <Link
           href={`/@${writer.handle}`}
-          className="text-sm font-semibold text-leaf underline-offset-4 hover:underline"
+          className="inline-block py-1 text-sm font-semibold text-leaf underline-offset-4 hover:underline"
         >
           ← All stories by {writer.name}
         </Link>

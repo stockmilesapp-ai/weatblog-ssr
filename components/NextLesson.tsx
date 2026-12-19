@@ -11,7 +11,7 @@ export function NextLesson({ handle, post }: { handle: string; post: PostCard })
       <span className="block text-xs font-semibold uppercase tracking-wide text-muted">Next lesson</span>
       <span
         lang={post.telugu ? "te" : undefined}
-        className="mt-1 block text-lg font-semibold leading-snug text-leaf group-hover:underline group-hover:underline-offset-4"
+        className={`mt-1 block text-lg font-semibold text-leaf group-hover:underline group-hover:underline-offset-4 ${post.telugu ? "leading-normal" : "leading-snug"}`}
       >
         {post.title} <span aria-hidden="true">→</span>
       </span>

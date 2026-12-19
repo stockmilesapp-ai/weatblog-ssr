@@ -40,6 +40,12 @@
     outline: 2px solid var(--color-leaf);
     outline-offset: 2px;
   }
+
+  /* Selected text in the site's own green instead of the browser's blue. */
+  ::selection {
+    background: color-mix(in srgb, var(--color-leaf) 22%, transparent);
+    color: var(--color-ink);
+  }
 }
 
 /* ---------- Comments (same colour names as the old app; light values only) ---------- */

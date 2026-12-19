@@ -26,7 +26,9 @@ export function StoryItem({ post, writer, showWriter = false }: Props) {
       <Link
         href={`/@${writer.handle}/${post.slug}`}
         lang={post.telugu ? "te" : undefined}
-        className="text-lg font-semibold leading-snug text-leaf underline-offset-4 hover:underline"
+        // py-0.5 makes a one-line title at least 24px tall to tap, without moving anything.
+        // Telugu script needs more line height than English.
+        className={`py-0.5 text-lg font-semibold text-leaf underline-offset-4 hover:underline ${post.telugu ? "leading-normal" : "leading-snug"}`}
       >
         {post.title}
       </Link>

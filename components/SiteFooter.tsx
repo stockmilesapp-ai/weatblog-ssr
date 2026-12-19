@@ -14,7 +14,7 @@ export function SiteFooter() {
           </Link>
           <span className="ml-2">From Code to Crops</span>
         </p>
-        <Link href="/" className="font-semibold text-leaf underline-offset-4 hover:underline">
+        <Link href="/" className="inline-block py-1 font-semibold text-leaf underline-offset-4 hover:underline">
           All stories
         </Link>
       </div>

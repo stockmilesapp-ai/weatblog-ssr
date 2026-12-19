@@ -13,7 +13,7 @@ export function WriterCard({ writer }: { writer: Writer }) {
         <p className="text-lg font-bold leading-snug text-soil">{writer.name}</p>
         <Link
           href={`/@${writer.handle}`}
-          className="mt-1 inline-block text-sm font-semibold text-leaf underline-offset-4 hover:underline"
+          className="inline-block py-1 text-sm font-semibold text-leaf underline-offset-4 hover:underline"
         >
           All stories <span aria-hidden="true">→</span>
         </Link>
