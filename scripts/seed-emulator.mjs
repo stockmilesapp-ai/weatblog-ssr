@@ -1,4 +1,5 @@
-// Test data for the Firebase Emulator: three accounts and one published code post.
+// Test data for the Firebase Emulator: four accounts and three posts (published Code, draft Code,
+// published Write) for the writer.
 // Writes ONLY to the emulator: it stops unless FIRESTORE_EMULATOR_HOST and
 // FIREBASE_AUTH_EMULATOR_HOST point at localhost, and the project is a "demo-" project,
 // which Firebase never connects to a real database.
@@ -58,6 +59,8 @@ const now = new Date();
 const writer = await googleAccount({ sub: "seed-writer", email: "writer@example.com", name: "Test Writer" });
 const reader = await googleAccount({ sub: "seed-reader", email: "reader@example.com", name: "Test Reader" });
 const pending = await googleAccount({ sub: "seed-pending", email: "pending@example.com", name: "Pending Writer" });
+// An approved writer with no posts and no page link yet: the studio's empty list
+const fresh = await googleAccount({ sub: "seed-fresh", email: "new-writer@example.com", name: "New Writer" });
 
 const user = (name, role, status, handle) => ({
   displayName: name, photoURL: null, role, status, handle, createdAt: now, lastLoginAt: now,
@@ -65,6 +68,7 @@ const user = (name, role, status, handle) => ({
 await put(`users/${writer}`, { ...user("Test Writer", "platform_admin", "active", "veera"), approvedAt: now });
 await put(`users/${reader}`, user("Test Reader", "reader", "active", null));
 await put(`users/${pending}`, user("Pending Writer", "writer", "pending", null));
+await put(`users/${fresh}`, { ...user("New Writer", "writer", "active", null), approvedAt: now });
 await put("handles/veera", { uid: writer });
 
 const postId = "seedpost0001";
@@ -81,6 +85,7 @@ await put(`posts/${postId}`, {
   commentsClosed: false,
   createdAt: now,
   updatedAt: now,
+  wordCount: 9,
   publishedAt: now,
 });
 await put(`posts/${postId}/body/main`, {
@@ -90,4 +95,48 @@ await put(`posts/${postId}/body/main`, {
   updatedAt: now,
 });
 
-console.log("seed-emulator: 3 accounts (writer@, reader@, pending@example.com) and 1 post written to the emulator.");
+const daysAgo = (n) => new Date(now.getTime() - n * 86_400_000);
+
+// A Code draft, edited yesterday: no View link, Edit goes to the editor
+await put("posts/seedpost0002", {
+  ownerUid: writer,
+  format: "html",
+  status: "draft",
+  title: "",
+  slug: null,
+  excerpt: "",
+  readingMinutes: 1,
+  wordCount: 0,
+  tags: [],
+  category: null,
+  commentsClosed: false,
+  createdAt: daysAgo(1),
+  updatedAt: daysAgo(1),
+});
+await put("posts/seedpost0002/body/main", { html: "", css: "", source: "", updatedAt: daysAgo(1) });
+
+// A Write-mode post from the old app, edited last week: listed, but not editable here yet
+await put("posts/seedpost0003", {
+  ownerUid: writer,
+  format: "rich",
+  status: "published",
+  title: "నల్లరేగడి నేలలో మొదటి పంట",
+  slug: "first-crop",
+  excerpt: "A Write-mode post from the old app.",
+  readingMinutes: 1,
+  wordCount: 120,
+  tags: [],
+  category: null,
+  commentsClosed: false,
+  createdAt: daysAgo(7),
+  updatedAt: daysAgo(7),
+  publishedAt: daysAgo(7),
+});
+await put("posts/seedpost0003/body/main", {
+  html: "<p>నల్లరేగడి నేలలో మొదటి పంట.</p>",
+  updatedAt: daysAgo(7),
+});
+
+console.log(
+  "seed-emulator: 4 accounts (writer@, new-writer@, reader@, pending@example.com) and 3 posts written to the emulator.",
+);
