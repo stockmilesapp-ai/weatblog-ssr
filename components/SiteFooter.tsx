@@ -14,9 +14,14 @@ export function SiteFooter() {
           </Link>
           <span className="ml-2">From Code to Crops</span>
         </p>
-        <Link href="/" className="inline-block py-1 font-semibold text-leaf underline-offset-4 hover:underline">
-          All stories
-        </Link>
+        <nav aria-label="Footer" className="flex gap-5">
+          <Link href="/" className="inline-block py-1 font-semibold text-leaf underline-offset-4 hover:underline">
+            All stories
+          </Link>
+          <Link href="/story" className="inline-block py-1 font-semibold text-leaf underline-offset-4 hover:underline">
+            Story
+          </Link>
+        </nav>
       </div>
     </footer>
   );
