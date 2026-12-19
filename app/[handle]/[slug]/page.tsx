@@ -103,7 +103,8 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
       </article>
 
       <div className="mx-auto max-w-3xl px-4 pb-16">
-        <AdSlot size="inArticle" />
+        {/* Small top margin: the writer's design already ends with its own bottom padding. */}
+        <AdSlot size="inArticle" className="mt-2 mb-10" />
         {next && <NextLesson handle={writer.handle} post={next} />}
         <Comments postId={post.id} postOwnerUid={writer.uid} closed={post.commentsClosed} />
       </div>

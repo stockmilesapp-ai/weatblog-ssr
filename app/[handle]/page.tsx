@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Fragment } from "react";
+import { AdListItem, LIST_AD_AFTER } from "@/components/AdSlot";
 import { getWriterPage, listPostParams, parseHandle } from "@/lib/posts";
 import { formatDate } from "@/lib/text";
 
@@ -36,6 +38,7 @@ export default async function WriterPage({ params }: PageProps<"/[handle]">) {
   const page = await load(params);
   if (!page) notFound();
   const { writer, posts } = page;
+  const adAt = Math.min(LIST_AD_AFTER, posts.length);
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
@@ -47,20 +50,24 @@ export default async function WriterPage({ params }: PageProps<"/[handle]">) {
         <p className="mt-3 text-muted">No published stories yet.</p>
       ) : (
         <ul className="mt-2 divide-y divide-line">
-          {posts.map((post) => (
-            <li key={post.id} className="py-4">
-              <Link
-                href={`/@${writer.handle}/${post.slug}`}
-                lang={post.telugu ? "te" : undefined}
-                className="text-lg font-semibold leading-snug text-leaf underline-offset-4 hover:underline"
-              >
-                {post.title}
-              </Link>
-              <p className="mt-1 text-sm text-muted">
-                {formatDate(post.publishedAt)} · {post.minutes} min read
-              </p>
-            </li>
+          {posts.map((post, i) => (
+            <Fragment key={post.id}>
+              {i === adAt && <AdListItem />}
+              <li className="py-4">
+                <Link
+                  href={`/@${writer.handle}/${post.slug}`}
+                  lang={post.telugu ? "te" : undefined}
+                  className="text-lg font-semibold leading-snug text-leaf underline-offset-4 hover:underline"
+                >
+                  {post.title}
+                </Link>
+                <p className="mt-1 text-sm text-muted">
+                  {formatDate(post.publishedAt)} · {post.minutes} min read
+                </p>
+              </li>
+            </Fragment>
           ))}
+          {adAt === posts.length && <AdListItem />}
         </ul>
       )}
     </main>
