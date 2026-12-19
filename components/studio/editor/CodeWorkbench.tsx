@@ -14,6 +14,9 @@ import { parseSource } from "@/lib/studio/customHtml";
 import { CODE_AI_PROMPT } from "@/lib/studio/codeTemplates";
 import { CodeEditor, type CodeEditorInstance } from "./CodeEditor";
 import { PostSettings, type Settings } from "./PostSettings";
+import { BlockPanel } from "@/components/studio/blocks/BlockPanel";
+import { createBlock, loadBlock } from "@/lib/client/studioBlocks";
+import { BLOCK_TAG, blockIdsIn, blockTag, draftProblem, PLACEHOLDER_ID, type Block, type BlockType } from "@/lib/blocks";
 import { setTailwindStyles } from "./monacoSetup";
 import { PreviewFrame, type PreviewWidth } from "./PreviewFrame";
 
@@ -65,6 +68,21 @@ function initialSettings(post: StudioPost | null, source: string): Settings {
 
 const settingsKey = (s: Settings) => JSON.stringify([s.title.trim(), s.tags, s.category, s.commentsClosed]);
 
+/**
+ * Where text goes when the writer hasn't clicked in the editor yet: the end of the post's root
+ * div (just before the script), else before </body>, else the end. Not line 1, before <!DOCTYPE>.
+ */
+function fallbackInsert(source: string, text: string) {
+  const bodyEnd = source.search(/<\/body>/i);
+  const script = source.slice(0, bodyEnd < 0 ? undefined : bodyEnd).search(/<script\b(?![^>]*\bsrc=)/i);
+  const limit = script >= 0 ? script : bodyEnd;
+  const at = limit >= 0 ? (script >= 0 ? source.lastIndexOf("</div>", limit) : limit) : -1;
+  if (at < 0) return `${source}\n${text}\n`;
+  return `${source.slice(0, at)}${text}\n${source.slice(at)}`;
+}
+
+const placeholdersIn = (source: string) => [...source.matchAll(BLOCK_TAG)].filter((m) => m[1] === PLACEHOLDER_ID);
+
 /** A problem the writer can fix (shown as it is), unlike a network or rules failure */
 class WriterError extends Error {}
 
@@ -95,10 +113,17 @@ export function CodeWorkbench({
   const savingRef = useRef(false);
   const [uploading, setUploading] = useState(0);
   const editorRef = useRef<CodeEditorInstance | null>(null);
+  // Set once the writer clicks or types in the editor: until then, its cursor is at line 1
+  const editorUsed = useRef(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+  // The post's blocks for the preview: null = missing or not readable
+  const [blocks, setBlocks] = useState<ReadonlyMap<string, Block | null>>(new Map());
+  const [creatingBlocks, setCreatingBlocks] = useState(false);
   const insertRef = useRef<HTMLInputElement>(null);
   const linkRef = useRef<HTMLInputElement>(null);
 
   const localImages = [...source.matchAll(LOCAL_IMG)].map((m) => m[1]);
+  const placeholders = placeholdersIn(source).length;
 
   const dirty = source !== savedSource || settingsKey(settings) !== savedSettings;
   const status: Status = post?.status ?? "draft";
@@ -144,6 +169,9 @@ export function CodeWorkbench({
       try {
         const result = await buildCustomPost(startSource);
         const title = (startSettings.title.trim() || result.title || "").trim().slice(0, TITLE_MAX);
+        if (next === "published" && placeholdersIn(startSource).length) {
+          throw new WriterError("Some blocks aren’t created yet. Use “Create blocks” first.");
+        }
         if (next === "published" && [...startSource.matchAll(LOCAL_IMG)].length) {
           throw new WriterError("Some images point to files on your computer. Use “Link images” first.");
         }
@@ -227,8 +255,8 @@ export function CodeWorkbench({
   function insertAtCursor(text: string) {
     const editor = editorRef.current;
     const selection = editor?.getSelection();
-    if (!editor || !selection || view === "preview") {
-      setSource((current) => `${current}\n${text}`);
+    if (!editor || !selection || view === "preview" || !editorUsed.current) {
+      setSource((current) => fallbackInsert(current, text));
       return;
     }
     editor.executeEdits("weatblog", [{ range: selection, text, forceMoveMarkers: true }]);
@@ -284,6 +312,61 @@ export function CodeWorkbench({
     return () => removeEventListener("beforeunload", onBeforeUnload);
   }, [unsafe]);
 
+  // Load the blocks the code names, for the preview's cards
+  const blockKey = blockIdsIn(source).join();
+  useEffect(() => {
+    const missing = blockKey.split(",").filter((id) => id && !blocks.has(id));
+    if (!missing.length) return;
+    let active = true;
+    Promise.all(missing.map(async (id) => [id, await loadBlock(id)] as const)).then((found) => {
+      if (active) setBlocks((current) => new Map([...current, ...found]));
+    });
+    return () => {
+      active = false;
+    };
+  }, [blockKey, blocks]);
+
+  const blockChanged = useCallback((id: string, block: Block | null) => {
+    setBlocks((current) => new Map(current).set(id, block));
+  }, []);
+
+  /** The AI's <div data-weat-block="new" data-type=… data-question=… data-options="A|B"> tags */
+  async function createPlaceholderBlocks() {
+    setCreatingBlocks(true);
+    const problems: string[] = [];
+    const made = new Map<string, string>(); // placeholder tag → real tag
+    for (const [tag] of placeholdersIn(source)) {
+      const el = new DOMParser().parseFromString(tag, "text/html").body.firstElementChild;
+      const type = (el?.getAttribute("data-type") ?? "poll") as BlockType;
+      const draft = {
+        type,
+        question: el?.getAttribute("data-question") ?? "",
+        options: (el?.getAttribute("data-options") ?? "").split("|").filter((o) => o.trim()),
+        multiple: el?.getAttribute("data-multiple") === "true",
+      };
+      const problem = ["poll", "choice", "question"].includes(type) ? draftProblem(draft) : "Unknown block type.";
+      if (problem) {
+        problems.push(`“${draft.question || tag.slice(0, 40)}”: ${problem}`);
+        continue;
+      }
+      try {
+        const block = await createBlock(uid, initial.id, draft);
+        made.set(tag, blockTag(block.id));
+        blockChanged(block.id, block);
+      } catch (error) {
+        console.error("createBlock failed", error);
+        problems.push(`“${draft.question}”: couldn't create it.`);
+      }
+    }
+    setSource((current) => {
+      let next = current;
+      for (const [tag, real] of made) next = next.replace(tag, real);
+      return next;
+    });
+    setMessage(problems.length ? { kind: "error", text: problems.join(" ") } : null);
+    setCreatingBlocks(false);
+  }
+
   async function copyPrompt() {
     try {
       await navigator.clipboard.writeText(CODE_AI_PROMPT);
@@ -300,7 +383,7 @@ export function CodeWorkbench({
     if (!confirm(`Delete "${name}"? Its images, versions and comments go too. This can't be undone.`)) return;
     setSaving(true);
     try {
-      await deletePost(post);
+      await deletePost(post, uid);
       // Nothing left to lose: don't ask again on the way out
       setSavedSource(source);
       setSavedSettings(settingsKey(settings));
@@ -380,6 +463,14 @@ export function CodeWorkbench({
           <ActionButton onClick={() => insertRef.current?.click()} disabled={noSource}>
             Insert image
           </ActionButton>
+          <ActionButton onClick={() => setPanelOpen(true)} disabled={noSource}>
+            Insert block
+          </ActionButton>
+          {placeholders > 0 && (
+            <ActionButton onClick={() => void createPlaceholderBlocks()} disabled={noSource || creatingBlocks}>
+              Create blocks ({placeholders})
+            </ActionButton>
+          )}
           {localImages.length > 0 && (
             <ActionButton onClick={() => linkRef.current?.click()} disabled={noSource}>
               Link images ({localImages.length})
@@ -437,16 +528,29 @@ export function CodeWorkbench({
               value={source}
               onChange={setSource}
               onSave={saveCurrent}
-              onReady={(editor) => (editorRef.current = editor)}
+              onReady={(editor) => {
+                editorRef.current = editor;
+                editor.onDidFocusEditorText(() => (editorUsed.current = true));
+              }}
             />
           </div>
         )}
         {view !== "code" && (
           <div className="min-h-0 border-t border-line lg:border-t-0">
-            <PreviewFrame built={built} width={width} />
+            <PreviewFrame built={built} width={width} blocks={blocks} />
           </div>
         )}
       </div>
+      {panelOpen && (
+        <BlockPanel
+          uid={uid}
+          postId={initial.id}
+          source={source}
+          onClose={() => setPanelOpen(false)}
+          onInsert={(block) => insertAtCursor(blockTag(block.id))}
+          onChanged={blockChanged}
+        />
+      )}
     </div>
   );
 }

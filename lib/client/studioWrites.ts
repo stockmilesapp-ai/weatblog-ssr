@@ -18,6 +18,7 @@ import {
 } from "firebase/firestore/lite";
 import { db } from "@/lib/client/firebase";
 import type { StudioPost } from "@/lib/client/studioPosts";
+import { deletePostBlocks } from "@/lib/client/studioBlocks";
 import { smallImageId } from "@/lib/client/studioImages";
 import { makeSlug, type CardFields } from "@/lib/studio/postFields";
 
@@ -165,8 +166,12 @@ async function pruneRevisions(postId: string) {
 
 // ---------- delete ----------
 
-/** The whole post in one batch: card, body, versions, comments, all its images and its draft */
-export async function deletePost(post: StudioPost) {
+/**
+ * The whole post: first its blocks (with readers' answers), then in one batch the card, body,
+ * versions, comments, all its images and its draft.
+ */
+export async function deletePost(post: StudioPost, uid: string) {
+  await deletePostBlocks(uid, post.id);
   const [revisions, images] = await Promise.all([
     getDocs(revisionsRef(post.id)).then((snap) => snap.docs),
     unusedImageIds(post.id, post, []),

@@ -75,3 +75,50 @@ export function toBlock(id: string, data: Record<string, unknown> | undefined): 
     answers: Number(data.answers) || 0,
   };
 }
+
+// ---------- tags in a post's code ----------
+
+/** <div data-weat-block="…"></div> with any other attributes; group 1 is the id (or "new") */
+export const BLOCK_TAG = /<div\b[^>]*?\sdata-weat-block\s*=\s*["']([^"']*)["'][^>]*>\s*<\/div>/gi;
+
+/** The real block ids in the code, in order, without repeats */
+export function blockIdsIn(source: string): string[] {
+  return [...new Set([...source.matchAll(BLOCK_TAG)].map((m) => m[1]).filter(isBlockId))];
+}
+
+/** A block the AI wrote but the studio hasn't created yet: data-weat-block="new" */
+export const PLACEHOLDER_ID = "new";
+
+export type BlockDraft = Pick<Block, "type" | "question" | "options" | "multiple">;
+
+/** What's wrong with a block before it's saved (the rules would refuse it), or null */
+export function draftProblem(draft: BlockDraft): string | null {
+  const question = draft.question.trim();
+  if (!question) return "Write the question.";
+  if (question.length > QUESTION_MAX) return `The question can be up to ${QUESTION_MAX} characters.`;
+  if (draft.type === "question") return null;
+  const options = draft.options.map((o) => o.trim());
+  if (options.some((o) => !o)) return "Fill in or remove the empty option.";
+  if (options.length < OPTIONS_MIN) return `Give at least ${OPTIONS_MIN} options.`;
+  if (options.length > OPTIONS_MAX) return `Give at most ${OPTIONS_MAX} options.`;
+  if (options.some((o) => o.length > OPTION_MAX)) return `Each option can be up to ${OPTION_MAX} characters.`;
+  if (new Set(options.map((o) => o.toLowerCase())).size < options.length) return "Two options are the same.";
+  return null;
+}
+
+/** Trimmed, and in the shape the rules accept (no options or multiple for a question) */
+export function cleanDraft(draft: BlockDraft): BlockDraft {
+  const question = draft.type === "question";
+  return {
+    type: draft.type,
+    question: draft.question.trim(),
+    options: question ? [] : draft.options.map((o) => o.trim()),
+    multiple: draft.type === "choice" && draft.multiple,
+  };
+}
+
+export const TYPE_LABELS: Record<BlockType, string> = {
+  poll: "Poll",
+  choice: "Multiple choice",
+  question: "Question",
+};

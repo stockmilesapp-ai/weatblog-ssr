@@ -121,6 +121,14 @@ LANGUAGE SWITCH (when the content has English and Telugu)
 - In the script: set app.dataset.lang = "en" | "te", toggle "hidden" on app.querySelectorAll(".en, .te"),
   set aria-pressed on the buttons, remember the choice in localStorage. Default from <html lang>.
 
+READER QUESTIONS (optional: a poll, a multiple choice or an open question)
+- Where readers should answer, put one empty div; the blog draws the question and collects answers:
+    <div data-weat-block="new" data-type="poll" data-question="Which crop will you sow?" data-options="Paddy|Cotton|Maize"></div>
+- data-type: "poll" (pick one), "choice" (add data-multiple="true" to pick several) or "question"
+  (readers write a short answer; no data-options).
+- data-options: 2 to 10 options separated by |, each up to 100 characters. The question: up to 300.
+- Never build your own poll or form with buttons and a script for this: answers would not be saved.
+
 Before you answer, check: one root div with the date id, every script line goes through app,
 no document/window listeners, no fixed or 100vw widths, works on a 375px wide phone.
 `;
