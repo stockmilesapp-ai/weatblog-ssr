@@ -161,6 +161,29 @@ await put("posts/seedpost000000000003/body/main", {
   updatedAt: daysAgo(7),
 });
 
+// An old Code post saved with html but no source: the editor keeps saving off so it isn't wiped
+await put("posts/seedpost000000000004", {
+  ownerUid: writer,
+  format: "html",
+  status: "draft",
+  title: "An old Code post without source",
+  slug: null,
+  excerpt: "Saved by an early version of the old app.",
+  readingMinutes: 1,
+  wordCount: 6,
+  tags: [],
+  category: null,
+  commentsClosed: false,
+  createdAt: daysAgo(30),
+  updatedAt: daysAgo(30),
+});
+await put("posts/seedpost000000000004/body/main", {
+  html: "<p>This post has only its html.</p>",
+  css: "",
+  source: "",
+  updatedAt: daysAgo(30),
+});
+
 console.log(
-  "seed-emulator: 4 accounts (writer@, new-writer@, reader@, pending@example.com) and 3 posts written to the emulator.",
+  "seed-emulator: 4 accounts (writer@, new-writer@, reader@, pending@example.com) and 4 posts written to the emulator.",
 );

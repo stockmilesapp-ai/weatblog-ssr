@@ -6,6 +6,7 @@ import Link from "next/link";
 import { SpinnerIcon } from "@/components/comments/icons";
 import { useAuth } from "@/lib/client/auth";
 import { isPostId, loadPostForEdit, type EditablePost } from "@/lib/client/studioPosts";
+import { STARTER_SOURCE } from "@/lib/studio/codeTemplates";
 
 // Monaco and the Tailwind compiler are large: they download only when a post opens here
 const CodeWorkbench = dynamic(() => import("./editor/CodeWorkbench").then((m) => m.CodeWorkbench), {
@@ -15,7 +16,10 @@ const CodeWorkbench = dynamic(() => import("./editor/CodeWorkbench").then((m) =>
 
 type Loaded = { id: string; post: EditablePost } | { id: string; error: string };
 
-/** /studio/posts/{id}/edit: the writer's own Code post in the editor. StudioGate has checked sign-in. */
+/**
+ * /studio/posts/{id}/edit: the writer's own Code post in the editor, or a new post (an id not yet
+ * in Firestore) starting from the template. StudioGate has checked sign-in.
+ */
 export function EditPost({ id }: { id: string }) {
   const { viewer } = useAuth();
   const uid = viewer?.uid;
@@ -24,7 +28,7 @@ export function EditPost({ id }: { id: string }) {
   useEffect(() => {
     if (!uid || !isPostId(id)) return;
     let active = true;
-    loadPostForEdit(id, uid).then(
+    loadPostForEdit(id, uid, STARTER_SOURCE).then(
       (post) => active && setLoaded({ id, post }),
       (error: unknown) => {
         console.error("loadPostForEdit failed", error);
@@ -40,10 +44,10 @@ export function EditPost({ id }: { id: string }) {
   const current = loaded?.id === id ? loaded : null;
   if (!current) return <Loading text="Opening the post…" />;
   if ("error" in current) return <Problem text={current.error} />;
-  if (current.post.post.format !== "html") {
+  if (current.post.post && current.post.post.format !== "html") {
     return <Problem text="This post was written in Write mode. Editing Write posts comes later." />;
   }
-  return <CodeWorkbench key={id} initial={current.post} />;
+  return <CodeWorkbench key={id} initial={current.post} uid={viewer!.uid} handle={viewer!.handle} />;
 }
 
 function Loading({ text }: { text: string }) {

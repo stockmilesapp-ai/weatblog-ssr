@@ -39,7 +39,15 @@ function PostList({ viewer }: { viewer: Viewer }) {
 
   return (
     <section>
-      <h1 className="text-2xl font-bold text-soil">Your posts</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-soil">Your posts</h1>
+        <Link
+          href="/studio/posts/new"
+          className="inline-flex h-10 items-center rounded-full bg-leaf px-5 text-sm font-semibold text-cream no-underline hover:bg-leaf/90"
+        >
+          New post
+        </Link>
+      </div>
 
       {!viewer.handle && (
         <p className="mt-3 max-w-prose leading-relaxed text-ink/80">

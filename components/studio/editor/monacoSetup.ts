@@ -140,3 +140,5 @@ function registerTailwind() {
     },
   });
 }
+
+export { monaco };

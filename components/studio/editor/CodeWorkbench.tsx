@@ -1,14 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { SpinnerIcon } from "@/components/comments/icons";
+import type { EditablePost, StudioPost } from "@/lib/client/studioPosts";
+import { deletePost, listRevisions, savePost, type Revision } from "@/lib/client/studioWrites";
 import { buildCustomPost, type BuiltPost } from "@/lib/studio/buildPost";
-import type { EditablePost } from "@/lib/client/studioPosts";
+import { bytes, cardFields, MAX_BODY_BYTES, TITLE_MAX } from "@/lib/studio/postFields";
+import { formatDate } from "@/lib/text";
 import { CodeEditor } from "./CodeEditor";
 import { setTailwindStyles } from "./monacoSetup";
 import { PreviewFrame, type PreviewWidth } from "./PreviewFrame";
 
 type View = "code" | "split" | "preview";
+type Status = "draft" | "published";
 
 const VIEWS: { value: View; label: string }[] = [
   { value: "code", label: "Code" },
@@ -24,18 +30,39 @@ const WIDTHS: { value: PreviewWidth; label: string }[] = [
 
 // The preview waits until typing pauses, so slow phones keep up
 const BUILD_DELAY_MS = 300;
+// Drafts save themselves this long after typing stops (published posts never do)
+const AUTOSAVE_MS = 3000;
 
-/**
- * The Code editor: Monaco on one side, the live preview on the other. Module S3 only shows the
- * post; saving comes in S4, so nothing here writes to Firestore.
- */
-export function CodeWorkbench({ initial }: { initial: EditablePost }) {
+/** A problem the writer can fix (shown as it is), unlike a network or rules failure */
+class WriterError extends Error {}
+
+/** The Code editor: Monaco, the live preview, and saving. */
+export function CodeWorkbench({
+  initial,
+  uid,
+  handle,
+}: {
+  initial: EditablePost;
+  uid: string;
+  handle: string | null;
+}) {
+  const router = useRouter();
   const [source, setSource] = useState(initial.source);
+  const [savedSource, setSavedSource] = useState(initial.source);
+  const [post, setPost] = useState<StudioPost | null>(initial.post);
   const [built, setBuilt] = useState<BuiltPost | null>(null);
   const [buildError, setBuildError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ kind: "error" | "note"; text: string } | null>(null);
+  const [failed, setFailed] = useState(false);
   const [view, setView] = useState<View>("split");
   const [width, setWidth] = useState<PreviewWidth>("full");
-  const dirty = source !== initial.source;
+  const savingRef = useRef(false);
+
+  const dirty = source !== savedSource;
+  const status: Status = post?.status ?? "draft";
+  // An old post with only html: saving from here would replace it with an empty one
+  const noSource = !!post && !initial.source.trim() && !!initial.html.trim();
 
   // Rebuild the preview when the source changes (after a short pause)
   useEffect(() => {
@@ -61,38 +88,182 @@ export function CodeWorkbench({ initial }: { initial: EditablePost }) {
     };
   }, [source]);
 
-  // Nothing is saved yet: ask before leaving with changes
+  const save = useCallback(
+    async (next: Status, { auto = false } = {}) => {
+      if (savingRef.current || noSource) return;
+      savingRef.current = true;
+      setSaving(true);
+      if (!auto) setMessage(null);
+      const startSource = source;
+      try {
+        const result = await buildCustomPost(startSource);
+        const title = (result.title ?? "").trim().slice(0, TITLE_MAX);
+        if (next === "published" && !title) {
+          throw new WriterError("Add a <title> or an <h1> before publishing.");
+        }
+        if (bytes(result.html) + bytes(result.css) + bytes(startSource) > MAX_BODY_BYTES) {
+          throw new WriterError("This post is too big to save. Remove some content or split it into two posts.");
+        }
+        const saved = await savePost({
+          postId: initial.id,
+          uid,
+          title,
+          status: next,
+          html: result.html,
+          css: result.css,
+          source: startSource,
+          fields: cardFields(result.html, result.description),
+          previous: post,
+          keepVersion: !auto,
+        });
+        setPost(saved);
+        setSavedSource(startSource);
+        setFailed(false);
+        if (!auto && next === "published" && status === "draft") {
+          setMessage({ kind: "note", text: "Published. Readers see it within a minute." });
+        }
+      } catch (error) {
+        if (error instanceof WriterError) {
+          setMessage({ kind: "error", text: error.message });
+        } else {
+          console.error("savePost failed", error);
+          setFailed(true);
+          setMessage({
+            kind: "error",
+            text: auto ? "Autosave failed. Check your connection." : "Couldn't save. Check your connection and try again.",
+          });
+        }
+      } finally {
+        savingRef.current = false;
+        setSaving(false);
+      }
+    },
+    [initial.id, noSource, post, source, status, uid],
+  );
+
+  // Autosave: drafts only, so a live post never changes while the writer types
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || status !== "draft" || saving || failed || noSource) return;
+    const timer = setTimeout(() => void save("draft", { auto: true }), AUTOSAVE_MS);
+    return () => clearTimeout(timer);
+  }, [dirty, status, saving, failed, noSource, save]);
+
+  // ⌘S / Ctrl+S outside the editor too (inside, Monaco's own action calls the same save)
+  const saveCurrent = useCallback(() => void save(status), [save, status]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        saveCurrent();
+      }
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [saveCurrent]);
+
+  // Ask before leaving with changes that aren't saved yet
+  const unsafe = dirty || saving;
+  useEffect(() => {
+    if (!unsafe) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
     addEventListener("beforeunload", onBeforeUnload);
     return () => removeEventListener("beforeunload", onBeforeUnload);
-  }, [dirty]);
+  }, [unsafe]);
 
+  async function remove() {
+    if (!post) return;
+    const name = post.title || "this untitled post";
+    if (!confirm(`Delete "${name}"? Its images, versions and comments go too. This can't be undone.`)) return;
+    setSaving(true);
+    try {
+      await deletePost(post);
+      setSavedSource(source); // nothing left to lose: don't ask again on the way out
+      router.push("/studio");
+    } catch (error) {
+      console.error("deletePost failed", error);
+      setMessage({ kind: "error", text: "Couldn't delete the post. Please try again." });
+      setSaving(false);
+    }
+  }
+
+  const viewHref = post?.status === "published" && post.slug && handle ? `/@${handle}/${post.slug}` : null;
   const warnings = built?.warnings ?? [];
 
   return (
     <div data-studio-wide="" className="flex h-[calc(100dvh-3.5rem)] flex-col">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line px-4 py-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-2">
         <Link
           href="/studio"
           onClick={(event) => {
-            if (dirty && !confirm("Leave without saving? Your changes will be lost.")) event.preventDefault();
+            if (unsafe && !confirm("Leave without saving? Your changes will be lost.")) event.preventDefault();
           }}
           className="inline-block py-1 text-sm font-semibold text-leaf underline-offset-4 hover:underline"
         >
           ← Your posts
         </Link>
-        <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
-          {built?.title || initial.post.title || "Untitled"}
+        <p className="min-w-0 flex-1 truncate text-sm max-sm:order-last max-sm:basis-full">
+          <span className="font-semibold text-ink">{built?.title || post?.title || "Untitled"}</span>{" "}
+          <SaveStatus saving={saving} dirty={dirty} failed={failed} post={post} />
         </p>
-        <Segmented label="View" options={VIEWS} value={view} onChange={setView} />
-        {view !== "code" && <Segmented label="Preview width" options={WIDTHS} value={width} onChange={setWidth} />}
+        {viewHref && (
+          <Link href={viewHref} target="_blank" className="inline-block py-1 text-sm font-semibold text-leaf underline-offset-4 hover:underline">
+            View<span className="sr-only"> (opens in a new tab)</span>
+          </Link>
+        )}
+        {post && <Versions postId={post.id} onRestore={setSource} />}
+        {post && (
+          <button
+            type="button"
+            onClick={() => void remove()}
+            disabled={saving}
+            className="cursor-pointer py-1 text-sm font-semibold text-[#b42318] underline-offset-4 hover:underline disabled:cursor-wait disabled:opacity-60"
+          >
+            Delete
+          </button>
+        )}
+        <div className="flex items-center gap-2">
+          {status === "draft" ? (
+            <>
+              <ActionButton onClick={() => void save("draft")} disabled={saving || noSource}>
+                Save draft
+              </ActionButton>
+              <ActionButton primary onClick={() => void save("published")} disabled={saving || noSource}>
+                Publish
+              </ActionButton>
+            </>
+          ) : (
+            <>
+              <ActionButton onClick={() => void save("draft")} disabled={saving || noSource}>
+                Unpublish
+              </ActionButton>
+              <ActionButton primary onClick={() => void save("published")} disabled={saving || noSource}>
+                Update
+              </ActionButton>
+            </>
+          )}
+        </div>
       </div>
 
-      <p className="border-b border-line bg-paper px-4 py-2 text-sm text-ink/80">
-        Saving comes in the next step. Changes here are lost when you leave.
-      </p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-2">
+        <Segmented label="View" options={VIEWS} value={view} onChange={setView} />
+        {view !== "code" && <Segmented label="Preview width" options={WIDTHS} value={width} onChange={setWidth} />}
+        <p className="text-xs text-muted">⌘S saves. Drafts also save themselves as you type.</p>
+      </div>
+
+      {noSource && (
+        <p role="alert" className="border-b border-line bg-paper px-4 py-2 text-sm text-ink/80">
+          This post has no source code, so it can&apos;t be edited here yet. Saving is off to keep it safe.
+        </p>
+      )}
+
+      {message && (
+        <p
+          role={message.kind === "error" ? "alert" : "status"}
+          className={`border-b border-line px-4 py-2 text-sm ${message.kind === "error" ? "text-[#b42318]" : "text-ink/80"}`}
+        >
+          {message.text}
+        </p>
+      )}
 
       {(buildError || warnings.length > 0) && (
         <div role="status" className="border-b border-line px-4 py-2 text-sm">
@@ -109,7 +280,7 @@ export function CodeWorkbench({ initial }: { initial: EditablePost }) {
       <div className={`grid min-h-0 flex-1 ${view === "split" ? "grid-rows-2 lg:grid-cols-2 lg:grid-rows-1" : ""}`}>
         {view !== "preview" && (
           <div className="min-h-0 border-line lg:border-r">
-            <CodeEditor value={source} onChange={setSource} />
+            <CodeEditor value={source} onChange={setSource} onSave={saveCurrent} />
           </div>
         )}
         {view !== "code" && (
@@ -118,6 +289,136 @@ export function CodeWorkbench({ initial }: { initial: EditablePost }) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function SaveStatus({
+  saving,
+  dirty,
+  failed,
+  post,
+}: {
+  saving: boolean;
+  dirty: boolean;
+  failed: boolean;
+  post: StudioPost | null;
+}) {
+  const text = saving
+    ? "Saving…"
+    : failed
+      ? "Not saved"
+      : dirty
+        ? "Unsaved changes"
+        : post
+          ? post.status === "published"
+            ? "Published"
+            : "Draft saved"
+          : "Not saved yet";
+  return (
+    <span role="status" className="ml-1 text-xs text-muted">
+      · {text}
+    </span>
+  );
+}
+
+function ActionButton({
+  primary = false,
+  ...props
+}: { primary?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      {...props}
+      className={`inline-flex h-9 cursor-pointer items-center rounded-full px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${
+        primary ? "bg-leaf text-cream hover:bg-leaf/90" : "border border-leaf text-leaf hover:bg-leaf/5"
+      }`}
+    />
+  );
+}
+
+/** The last five saved versions; restoring puts one in the editor, unsaved, so it can be checked first */
+function Versions({ postId, onRestore }: { postId: string; onRestore: (source: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [revisions, setRevisions] = useState<Revision[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  // Close on Escape or a click outside the menu
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!boxRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  async function toggle() {
+    const next = !open;
+    setOpen(next);
+    if (!next) return;
+    setRevisions(null);
+    setFailed(false);
+    try {
+      setRevisions(await listRevisions(postId));
+    } catch (error) {
+      console.error("listRevisions failed", error);
+      setFailed(true);
+    }
+  }
+
+  return (
+    <div ref={boxRef} className="relative">
+      <button
+        type="button"
+        onClick={() => void toggle()}
+        aria-expanded={open}
+        className="cursor-pointer py-1 text-sm font-semibold text-leaf underline-offset-4 hover:underline"
+      >
+        Versions
+      </button>
+      {open && (
+        <div className="absolute right-0 z-20 mt-2 w-72 rounded-sm border border-line bg-cream p-2 shadow-md">
+          {failed ? (
+            <p className="p-2 text-sm text-[#b42318]">Couldn&apos;t load the versions.</p>
+          ) : !revisions ? (
+            <p className="flex items-center gap-2 p-2 text-sm text-muted">
+              <SpinnerIcon /> Loading…
+            </p>
+          ) : revisions.length === 0 ? (
+            <p className="p-2 text-sm text-muted">No saved versions yet. Save or Publish keeps one.</p>
+          ) : (
+            <ul>
+              {revisions.map((rev) => (
+                <li key={rev.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!confirm("Put this version in the editor? Your current code is replaced until you save.")) return;
+                      onRestore(rev.source);
+                      setOpen(false);
+                    }}
+                    className="w-full cursor-pointer rounded-sm px-2 py-2 text-left text-sm hover:bg-paper"
+                  >
+                    <span className="block truncate font-semibold text-ink">{rev.title || "Untitled"}</span>
+                    <span className="text-xs text-muted">
+                      {rev.savedAt
+                        ? `${formatDate(rev.savedAt)}, ${new Date(rev.savedAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`
+                        : "Just now"}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </div>
   );
 }

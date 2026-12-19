@@ -3,11 +3,13 @@
 //   styles: @theme and the post's own CSS, the input for the Tailwind compiler (tailwindEngine.ts)
 //   script: the post's own inline <script>s, run by postRuntime.ts with window.weatPostRoot
 // Ported from the old app (features/code-editor/customHtml.ts). Runs in the browser only.
-// Tags, category and the card fields (excerpt, cover, word count) come with saving (S4, S6).
+// The card fields are in postFields.ts; tags and category from <meta> come in S6.
 import DOMPurify from "dompurify";
 
 export type ParsedSource = {
   title: string | null;
+  /** <meta name="description">: the post card's excerpt, when there is one */
+  description: string | null;
   /** The clean body, inside the root and body wrappers */
   html: string;
   /** @theme and <style> CSS: the compiler's input */
@@ -125,6 +127,10 @@ export function parseSource(source: string): ParsedSource {
   }
 
   const title = doc.title.trim() || doc.querySelector("h1")?.textContent?.trim() || null;
+  const description =
+    doc.querySelector('meta[name="description"]')?.getAttribute("content")?.trim() ||
+    doc.querySelector('meta[property="og:description"]')?.getAttribute("content")?.trim() ||
+    null;
 
   // <style> (plain CSS and type="text/tailwindcss" both) → compiler input
   const styleParts: string[] = [];
@@ -171,6 +177,7 @@ export function parseSource(source: string): ParsedSource {
 
   return {
     title,
+    description,
     html: sanitizeCustomBody(root.outerHTML),
     styles: scopeSelectors(safeCss(styleParts.join("\n"))),
     script,
