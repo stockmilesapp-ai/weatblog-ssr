@@ -46,7 +46,12 @@ export type PostPage = {
   content: CodePostContent;
   /** The same writer's post published right after this one; null on their newest post. */
   next: PostCard | null;
+  /** Up to MORE_LIMIT of the writer's other posts, newest first, without this post and `next`. */
+  more: PostCard[];
 };
+
+/** How many other posts "More from <writer>" shows under a post. */
+const MORE_LIMIT = 3;
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -120,6 +125,10 @@ export async function getPostPage(handle: string, slug: string): Promise<PostPag
     content: prepareCodePost(text(body.html), text(body.css), text(body.source)),
     // Newest first, so the post published after this one sits just before it.
     next: index > 0 ? toCard(posts[index - 1]) : null,
+    more: posts
+      .filter((_, i) => i !== index && i !== index - 1)
+      .slice(0, MORE_LIMIT)
+      .map(toCard),
   };
 }
 

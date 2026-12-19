@@ -5,6 +5,7 @@ import { AdSlot } from "@/components/AdSlot";
 import { CodePost } from "@/components/codePost/CodePost";
 import { Comments } from "@/components/comments/Comments";
 import { NextLesson } from "@/components/NextLesson";
+import { MoreFromWriter, WriterCard } from "@/components/PostEnd";
 import { getPostPage, listPostParams, parseHandle, type PostPage as PostData } from "@/lib/posts";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -80,7 +81,7 @@ function articleJsonLd(page: PostData) {
 export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">) {
   const page = await load(params);
   if (!page) notFound();
-  const { writer, post, content, next } = page;
+  const { writer, post, content, next, more } = page;
 
   return (
     <main className="flex-1">
@@ -105,7 +106,9 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
       <div className="mx-auto max-w-3xl px-4 pb-16">
         {/* Small top margin: the writer's design already ends with its own bottom padding. */}
         <AdSlot size="inArticle" className="mt-2 mb-10" />
+        <WriterCard writer={writer} />
         {next && <NextLesson handle={writer.handle} post={next} />}
+        <MoreFromWriter writer={writer} posts={more} />
         <Comments postId={post.id} postOwnerUid={writer.uid} closed={post.commentsClosed} />
       </div>
     </main>
