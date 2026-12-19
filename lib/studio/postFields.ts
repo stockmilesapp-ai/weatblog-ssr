@@ -60,3 +60,32 @@ export function makeSlug(title: string, postId: string) {
   const suffix = postId.slice(0, 6).toLowerCase();
   return base ? `${base}-${suffix}` : `post-${suffix}`;
 }
+
+// ---------- tags and category (ported from the old app's postFields.ts) ----------
+
+export const MAX_TAGS = 5;
+const TAG_MAX_LENGTH = 30;
+
+/** "Personal Finance, RBI " → "personal-finance" (lowercase a-z 0-9 -) */
+export function toTag(raw: string) {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/^#/, "")
+    .replace(/[\s_]+/g, "-")
+    .replace(/[^a-z0-9-]/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, TAG_MAX_LENGTH);
+}
+
+/** One category per post, written like a tag ("Farming " → "farming"); under 2 letters is none */
+export function toCategory(raw: string | null | undefined) {
+  const name = toTag(raw ?? "");
+  return name.length >= 2 ? name : null;
+}
+
+/** No duplicates or one-letter tags, at most five */
+export function normalizeTags(raw: string[]) {
+  return [...new Set(raw.map(toTag).filter((t) => t.length >= 2))].slice(0, MAX_TAGS);
+}

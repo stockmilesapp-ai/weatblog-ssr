@@ -13,6 +13,7 @@ import {
   Timestamp,
   where,
   writeBatch,
+  setDoc,
   type WriteBatch,
 } from "firebase/firestore/lite";
 import { db } from "@/lib/client/firebase";
@@ -54,6 +55,9 @@ export type SaveInput = {
   css: string;
   source: string;
   fields: CardFields;
+  tags: string[];
+  category: string | null;
+  commentsClosed: boolean;
   /** The post as it is in Firestore now; null on the first save */
   previous: StudioPost | null;
   /**
@@ -69,7 +73,7 @@ export type SaveInput = {
  * the publish date is set once too, so unpublishing and publishing again keeps the original date.
  */
 export async function savePost(input: SaveInput): Promise<StudioPost> {
-  const { postId, uid, title, status, fields, previous } = input;
+  const { postId, uid, title, status, fields, previous, tags, category, commentsClosed } = input;
   const now = serverTimestamp();
   const slug = previous?.slug ?? (status === "published" ? makeSlug(title, postId) : null);
   const firstPublish = status === "published" && !previous?.publishedAt;
@@ -78,6 +82,9 @@ export async function savePost(input: SaveInput): Promise<StudioPost> {
     title,
     slug,
     status,
+    tags,
+    category,
+    commentsClosed,
     excerpt: fields.excerpt,
     coverImageId: fields.coverImageId,
     imageIds: fields.imageIds,
@@ -95,9 +102,6 @@ export async function savePost(input: SaveInput): Promise<StudioPost> {
       ...card,
       ownerUid: uid,
       format: "html",
-      tags: [],
-      category: null,
-      commentsClosed: false,
       createdAt: now,
       publishedAt: firstPublish ? now : null,
     });
@@ -110,6 +114,7 @@ export async function savePost(input: SaveInput): Promise<StudioPost> {
   }
   await batch.commit();
 
+  if (status === "published" && category) void registerCategory(category);
   if (input.cleanup) pruneRevisions(postId).catch((e) => console.warn("Version cleanup skipped", e));
 
   const saved = new Date().toISOString();
@@ -122,9 +127,9 @@ export async function savePost(input: SaveInput): Promise<StudioPost> {
     coverImageId: fields.coverImageId,
     wordCount: fields.wordCount,
     updatedAt: saved,
-    tags: previous?.tags ?? [],
-    category: previous?.category ?? null,
-    commentsClosed: previous?.commentsClosed ?? false,
+    tags,
+    category,
+    commentsClosed,
     imageIds: fields.imageIds,
     publishedAt: firstPublish ? saved : (previous?.publishedAt ?? null),
   };
@@ -199,4 +204,32 @@ export async function cleanupAbandonedDrafts(uid: string): Promise<number> {
     removed += unused.length;
   }
   return removed;
+}
+
+// ---------- categories ----------
+// categories/{name} { createdAt }: the list of categories without reading every post. The rules let
+// an active writer only add one; renaming or removing is done by hand in the console.
+
+const categoriesRef = collection(db, "categories");
+let categoriesCache: Promise<string[]> | null = null;
+
+export function listCategories(): Promise<string[]> {
+  if (!categoriesCache) {
+    categoriesCache = getDocs(categoriesRef).then((snap) => snap.docs.map((d) => d.id).sort());
+    categoriesCache.catch(() => (categoriesCache = null));
+  }
+  return categoriesCache;
+}
+
+/** After a publish: add the category to the list if it's new */
+async function registerCategory(name: string) {
+  try {
+    const known = await listCategories();
+    if (known.includes(name)) return;
+    await setDoc(doc(categoriesRef, name), { createdAt: serverTimestamp() });
+    categoriesCache = Promise.resolve([...known, name].sort());
+  } catch (error) {
+    // Someone else added it at the same moment: the rules refuse the second write, which is fine
+    console.warn("Category not registered", name, error);
+  }
 }

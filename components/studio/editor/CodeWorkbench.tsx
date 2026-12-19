@@ -10,7 +10,10 @@ import { buildCustomPost, type BuiltPost } from "@/lib/studio/buildPost";
 import { bytes, cardFields, MAX_BODY_BYTES, TITLE_MAX } from "@/lib/studio/postFields";
 import { formatDate } from "@/lib/text";
 import { checkImageFiles, uploadImage, type UploadedImage } from "@/lib/client/studioImages";
+import { parseSource } from "@/lib/studio/customHtml";
+import { CODE_AI_PROMPT } from "@/lib/studio/codeTemplates";
 import { CodeEditor, type CodeEditorInstance } from "./CodeEditor";
+import { PostSettings, type Settings } from "./PostSettings";
 import { setTailwindStyles } from "./monacoSetup";
 import { PreviewFrame, type PreviewWidth } from "./PreviewFrame";
 
@@ -45,6 +48,23 @@ const fileNameOf = (src: string) => {
   }
 };
 
+/**
+ * The settings boxes for a saved post. A value that's the same as what the HTML gives is left
+ * empty, so the box keeps following the HTML (<title>, <meta name="keywords"> and "category").
+ */
+function initialSettings(post: StudioPost | null, source: string): Settings {
+  if (!post) return { title: "", tags: [], category: null, commentsClosed: false };
+  const html = source.trim() ? parseSource(source) : null;
+  return {
+    title: post.title === (html?.title ?? "").trim().slice(0, TITLE_MAX) ? "" : post.title,
+    tags: post.tags.join() === (html?.keywords ?? []).join() ? [] : post.tags,
+    category: post.category === (html?.category ?? null) ? null : post.category,
+    commentsClosed: post.commentsClosed,
+  };
+}
+
+const settingsKey = (s: Settings) => JSON.stringify([s.title.trim(), s.tags, s.category, s.commentsClosed]);
+
 /** A problem the writer can fix (shown as it is), unlike a network or rules failure */
 class WriterError extends Error {}
 
@@ -61,6 +81,9 @@ export function CodeWorkbench({
   const router = useRouter();
   const [source, setSource] = useState(initial.source);
   const [savedSource, setSavedSource] = useState(initial.source);
+  const [settings, setSettings] = useState(() => initialSettings(initial.post, initial.source));
+  const [savedSettings, setSavedSettings] = useState(() => settingsKey(settings));
+  const [copied, setCopied] = useState(false);
   const [post, setPost] = useState<StudioPost | null>(initial.post);
   const [built, setBuilt] = useState<BuiltPost | null>(null);
   const [buildError, setBuildError] = useState<string | null>(null);
@@ -77,7 +100,7 @@ export function CodeWorkbench({
 
   const localImages = [...source.matchAll(LOCAL_IMG)].map((m) => m[1]);
 
-  const dirty = source !== savedSource;
+  const dirty = source !== savedSource || settingsKey(settings) !== savedSettings;
   const status: Status = post?.status ?? "draft";
   // An old post with only html: saving from here would replace it with an empty one
   const noSource = !!post && !initial.source.trim() && !!initial.html.trim();
@@ -117,9 +140,10 @@ export function CodeWorkbench({
       setSaving(true);
       if (!auto) setMessage(null);
       const startSource = source;
+      const startSettings = settings;
       try {
         const result = await buildCustomPost(startSource);
-        const title = (result.title ?? "").trim().slice(0, TITLE_MAX);
+        const title = (startSettings.title.trim() || result.title || "").trim().slice(0, TITLE_MAX);
         if (next === "published" && [...startSource.matchAll(LOCAL_IMG)].length) {
           throw new WriterError("Some images point to files on your computer. Use “Link images” first.");
         }
@@ -138,11 +162,15 @@ export function CodeWorkbench({
           css: result.css,
           source: startSource,
           fields: cardFields(result.html, result.description),
+          tags: startSettings.tags.length ? startSettings.tags : result.keywords,
+          category: startSettings.category ?? result.category,
+          commentsClosed: startSettings.commentsClosed,
           previous: post,
           cleanup: !auto,
         });
         setPost(saved);
         setSavedSource(startSource);
+        setSavedSettings(settingsKey(startSettings));
         setFailed(false);
         if (!auto && next === "published" && status === "draft") {
           setMessage({ kind: "note", text: "Published. Readers see it within a minute." });
@@ -163,7 +191,7 @@ export function CodeWorkbench({
         setSaving(false);
       }
     },
-    [initial.id, noSource, post, source, status, uid, uploading],
+    [initial.id, noSource, post, source, settings, status, uid, uploading],
   );
 
   // Autosave: drafts only, so a live post never changes while the writer types
@@ -256,6 +284,16 @@ export function CodeWorkbench({
     return () => removeEventListener("beforeunload", onBeforeUnload);
   }, [unsafe]);
 
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(CODE_AI_PROMPT);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setMessage({ kind: "error", text: "Couldn't copy the prompt." });
+    }
+  }
+
   async function remove() {
     if (!post) return;
     const name = post.title || "this untitled post";
@@ -263,7 +301,9 @@ export function CodeWorkbench({
     setSaving(true);
     try {
       await deletePost(post);
-      setSavedSource(source); // nothing left to lose: don't ask again on the way out
+      // Nothing left to lose: don't ask again on the way out
+      setSavedSource(source);
+      setSavedSettings(settingsKey(settings));
       router.push("/studio");
     } catch (error) {
       console.error("deletePost failed", error);
@@ -288,7 +328,9 @@ export function CodeWorkbench({
           ← Your posts
         </Link>
         <p className="min-w-0 flex-1 truncate text-sm max-sm:order-last max-sm:basis-full">
-          <span className="font-semibold text-ink">{built?.title || post?.title || "Untitled"}</span>{" "}
+          <span className="font-semibold text-ink">
+            {settings.title.trim() || built?.title || post?.title || "Untitled"}
+          </span>{" "}
           <SaveStatus saving={saving} dirty={dirty} failed={failed} post={post} />
         </p>
         {viewHref && (
@@ -334,6 +376,7 @@ export function CodeWorkbench({
         <Segmented label="View" options={VIEWS} value={view} onChange={setView} />
         {view !== "code" && <Segmented label="Preview width" options={WIDTHS} value={width} onChange={setWidth} />}
         <div className="flex flex-wrap items-center gap-2">
+          <ActionButton onClick={() => void copyPrompt()}>{copied ? "Copied" : "Copy AI prompt"}</ActionButton>
           <ActionButton onClick={() => insertRef.current?.click()} disabled={noSource}>
             Insert image
           </ActionButton>
@@ -352,6 +395,13 @@ export function CodeWorkbench({
         </div>
         <p className="text-xs text-muted">⌘S saves. Drafts also save themselves as you type.</p>
       </div>
+
+      <PostSettings
+        value={settings}
+        onChange={setSettings}
+        fromHtml={{ title: built?.title ?? null, keywords: built?.keywords ?? [], category: built?.category ?? null }}
+        disabled={noSource}
+      />
 
       {noSource && (
         <p role="alert" className="border-b border-line bg-paper px-4 py-2 text-sm text-ink/80">

@@ -204,6 +204,9 @@ await put(`drafts/${postId}`, {
 });
 await put(`posts/${postId}`, { imageIds: ["seedimage0000000keep"] }, ["imageIds"]);
 
+// An existing category, offered as a suggestion in the editor
+await put("categories/farming", { createdAt: daysAgo(30) });
+
 console.log(
   "seed-emulator: 4 accounts (writer@, new-writer@, reader@, pending@example.com), 4 posts and an old draft written to the emulator.",
 );
