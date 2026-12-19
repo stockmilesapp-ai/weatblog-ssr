@@ -2,6 +2,9 @@ import Link from "next/link";
 import { getRecentPosts } from "@/lib/posts";
 import { formatDate } from "@/lib/text";
 
+// Navigations here may wait for the data: its cache is too short for an instant shell.
+export const instant = false;
+
 // Minimal home page for v1: the newest stories from all writers. The designed home page comes later.
 export default async function HomePage() {
   const stories = await getRecentPosts(20);

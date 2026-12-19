@@ -8,6 +8,10 @@ import { NextLesson } from "@/components/NextLesson";
 import { getPostPage, listPostParams, parseHandle, type PostPage as PostData } from "@/lib/posts";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
+// The page reads the URL to find the post, so it may wait for the data. Without this,
+// Netlify's on-request prerender of a post not built ahead of time fails with a blank 500.
+export const instant = false;
+
 // Recent posts are built ahead of time; any other post is built on its first visit.
 export async function generateStaticParams() {
   return listPostParams();

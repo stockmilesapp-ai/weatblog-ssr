@@ -4,6 +4,10 @@ import { notFound } from "next/navigation";
 import { getWriterPage, listPostParams, parseHandle } from "@/lib/posts";
 import { formatDate } from "@/lib/text";
 
+// The page reads the URL to find the writer, so it may wait for the data. Without this,
+// Netlify's on-request prerender of a handle not built ahead of time fails with a blank 500.
+export const instant = false;
+
 // Minimal writer page for v1, so the post page's back link works. The designed writer home comes later.
 export async function generateStaticParams() {
   const handles = new Set((await listPostParams()).map((p) => p.handle));
