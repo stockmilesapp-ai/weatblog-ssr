@@ -277,11 +277,13 @@ function Notice({ children }: { children: ReactNode }) {
   return <p className="rounded-xl border border-line bg-white/60 px-4 py-3 text-sm text-muted">{children}</p>;
 }
 
-// The old app linked to /privacy here; that page isn't part of v1 yet.
 function PrivacyNote() {
   return (
     <p className="text-xs text-muted">
-      Your Google name and photo appear with your comment. Your email is never shown or shared.
+      Your Google name and photo appear with your comment. Your email is never shown or shared.{" "}
+      <Link href="/privacy" className="font-semibold text-leaf underline-offset-4 hover:underline">
+        Privacy
+      </Link>
     </p>
   );
 }

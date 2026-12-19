@@ -163,7 +163,7 @@ The way to the next part of a series. Soil-tinted rules above and below, the "Ne
 A 64px avatar beside the writer's name in display type, with "@handle · N stories" in muted, and a soil-tinted rule below.
 
 ### Site footer
-A full-width hairline rule, then the Pacifico wordmark with "From Code to Crops", and "All stories" and "Story" links. Links only to pages that exist.
+A full-width hairline rule, then the Pacifico wordmark with "From Code to Crops", and "All stories", "Story" and "Privacy" links. Links only to pages that exist.
 
 ### Focus and selection
 Keyboard focus is a 2px leaf outline with a 2px offset on every focusable element. Selected text is tinted leaf at 22% with ink text.
@@ -183,4 +183,4 @@ Keyboard focus is a 2px leaf outline with a 2px offset on every focusable elemen
 - **Don't** load any web font other than the Pacifico logo.
 - **Don't** put an eyebrow label above a heading.
 - **Don't** add a dark mode or theme switcher.
-- **Don't** link to pages that don't exist yet (such as Privacy) from the header or footer.
+- **Don't** link to pages that don't exist yet from the header or footer.

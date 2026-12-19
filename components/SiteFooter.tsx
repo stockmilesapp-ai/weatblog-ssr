@@ -1,8 +1,7 @@
 import Link from "next/link";
 
 /**
- * One quiet footer for every reader page. Links only to pages that exist;
- * add Privacy here when that page is built.
+ * One quiet footer for every reader page. Links only to pages that exist.
  */
 export function SiteFooter() {
   return (
@@ -20,6 +19,9 @@ export function SiteFooter() {
           </Link>
           <Link href="/story" className="inline-block py-1 font-semibold text-leaf underline-offset-4 hover:underline">
             Story
+          </Link>
+          <Link href="/privacy" className="inline-block py-1 font-semibold text-leaf underline-offset-4 hover:underline">
+            Privacy
           </Link>
         </nav>
       </div>
