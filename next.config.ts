@@ -10,10 +10,13 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   turbopack: {
     rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
+      "*.css": [
+        // `import css from "tailwindcss/index.css?raw"`: the file as a string, for the studio's
+        // in-browser Tailwind compiler. Turbopack has no built-in ?raw, so this rule adds it.
+        // First, so it decides the type before the Tailwind loader below sees the file.
+        { condition: { query: /[?&]raw(?=&|$)/ }, type: "text" },
+        { loaders: ["@tailwindcss/turbopack"], as: "*.css" },
+      ],
     },
   },
 };

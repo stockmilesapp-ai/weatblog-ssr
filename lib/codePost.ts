@@ -1,10 +1,10 @@
 import "server-only";
 import DOMPurify from "dompurify";
 import { JSDOM } from "jsdom";
+import { shadowMarkup } from "@/lib/codePostShell";
 
 const YOUTUBE_ID =
   /(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?(?:.*&)?v=|shorts\/)|youtu\.be\/)([\w-]{6,20})/;
-const PROPERTY_RULE = /@property\s+--[\w-]+\s*\{[^}]*\}/g;
 
 const purify = DOMPurify(new JSDOM("").window);
 
@@ -72,10 +72,6 @@ export type CodePostContent = {
   script: string;
 };
 
-// The text defaults the old app gave every code post, so our own type never leaks in.
-const HOST_CSS =
-  ":host{display:block;color:#1c1917;font:400 16px/1.5 ui-sans-serif,system-ui,sans-serif;letter-spacing:normal;text-align:start}";
-
 export function prepareCodePost(html: string, css: string, source: string): CodePostContent {
   const safe = safeCss(css);
   const body = purify.sanitize(html, {
@@ -86,9 +82,5 @@ export function prepareCodePost(html: string, css: string, source: string): Code
       "frame", "frameset", "noscript", "template",
     ],
   });
-  return {
-    markup: `<template shadowrootmode="open"><style>${HOST_CSS}${safe.replace(PROPERTY_RULE, "")}</style>${body}</template>`,
-    propertyCss: (safe.match(PROPERTY_RULE) ?? []).join("\n"),
-    script: postScript(source),
-  };
+  return { ...shadowMarkup(body, safe), script: postScript(source) };
 }

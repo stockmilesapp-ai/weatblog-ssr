@@ -39,7 +39,8 @@ export function StudioGate({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-10 pb-16">
+      {/* The editor marks itself data-studio-wide: then the frame gives it the whole width and height */}
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-10 pb-16 has-[[data-studio-wide]]:max-w-none has-[[data-studio-wide]]:p-0">
         {status === "loading" ? (
           <p className="flex items-center gap-2 text-muted" role="status">
             <SpinnerIcon /> Loading…

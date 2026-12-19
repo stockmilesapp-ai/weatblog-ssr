@@ -71,7 +71,7 @@ await put(`users/${pending}`, user("Pending Writer", "writer", "pending", null))
 await put(`users/${fresh}`, { ...user("New Writer", "writer", "active", null), approvedAt: now });
 await put("handles/veera", { uid: writer });
 
-const postId = "seedpost0001";
+const postId = "seedpost000000000001";
 await put(`posts/${postId}`, {
   ownerUid: writer,
   format: "html",
@@ -88,17 +88,41 @@ await put(`posts/${postId}`, {
   wordCount: 9,
   publishedAt: now,
 });
+// A small Code post: Tailwind classes, a theme colour, a breakpoint and its own script
+const source = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Hello from the emulator</title>
+  <style type="text/tailwindcss">
+    @theme { --color-soil: #5b3a1e; }
+  </style>
+</head>
+<body class="bg-amber-50">
+  <main class="mx-auto max-w-2xl px-5 py-10 md:py-16">
+    <h1 class="text-3xl font-bold text-soil md:text-5xl">Hello from the emulator</h1>
+    <p class="mt-4 text-lg">This post exists only on this computer.</p>
+    <button id="count" class="mt-6 rounded bg-soil px-4 py-2 text-white">Clicked 0 times</button>
+  </main>
+  <script>
+    const root = window.weatPostRoot ?? document;
+    let n = 0;
+    const button = root.getElementById("count");
+    button.addEventListener("click", () => { n++; button.textContent = "Clicked " + n + " times"; });
+  </script>
+</body>
+</html>
+`;
 await put(`posts/${postId}/body/main`, {
   html: '<div data-post-root lang="en"><div data-post-body><h1>Hello from the emulator</h1><p>This post exists only on this computer.</p></div></div>',
   css: "",
-  source: "",
+  source,
   updatedAt: now,
 });
 
 const daysAgo = (n) => new Date(now.getTime() - n * 86_400_000);
 
 // A Code draft, edited yesterday: no View link, Edit goes to the editor
-await put("posts/seedpost0002", {
+await put("posts/seedpost000000000002", {
   ownerUid: writer,
   format: "html",
   status: "draft",
@@ -113,10 +137,10 @@ await put("posts/seedpost0002", {
   createdAt: daysAgo(1),
   updatedAt: daysAgo(1),
 });
-await put("posts/seedpost0002/body/main", { html: "", css: "", source: "", updatedAt: daysAgo(1) });
+await put("posts/seedpost000000000002/body/main", { html: "", css: "", source: "", updatedAt: daysAgo(1) });
 
 // A Write-mode post from the old app, edited last week: listed, but not editable here yet
-await put("posts/seedpost0003", {
+await put("posts/seedpost000000000003", {
   ownerUid: writer,
   format: "rich",
   status: "published",
@@ -132,7 +156,7 @@ await put("posts/seedpost0003", {
   updatedAt: daysAgo(7),
   publishedAt: daysAgo(7),
 });
-await put("posts/seedpost0003/body/main", {
+await put("posts/seedpost000000000003/body/main", {
   html: "<p>నల్లరేగడి నేలలో మొదటి పంట.</p>",
   updatedAt: daysAgo(7),
 });

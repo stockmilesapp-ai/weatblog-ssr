@@ -1,6 +1,16 @@
 // The studio's reads of a writer's own posts, ported from the old app (features/posts/posts.ts
 // listMyPosts and toPost). Reads only: saving and deleting come with the editor.
-import { collection, getDocs, limit, orderBy, query, where, type DocumentData } from "firebase/firestore/lite";
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  where,
+  type DocumentData,
+} from "firebase/firestore/lite";
 import { db } from "@/lib/client/firebase";
 
 export type StudioPost = {
@@ -43,4 +53,21 @@ export async function listMyPosts(uid: string): Promise<StudioPost[]> {
     query(collection(db, "posts"), where("ownerUid", "==", uid), orderBy("updatedAt", "desc"), limit(100)),
   );
   return snap.docs.map((d) => toStudioPost(d.id, d.data()));
+}
+
+export type EditablePost = { post: StudioPost; source: string };
+
+/** Post ids are Firestore auto ids, as in the old app */
+export const isPostId = (id: string) => /^[A-Za-z0-9]{20}$/.test(id);
+
+/**
+ * A post and its source for the editor, only when it's the writer's own. The rules would also let
+ * anyone read a published post, so the owner is checked here too. Reads only.
+ */
+export async function loadPostForEdit(id: string, uid: string): Promise<EditablePost> {
+  const snap = await getDoc(doc(db, "posts", id));
+  if (!snap.exists() || snap.data().ownerUid !== uid) throw new Error("This post isn't yours, or it doesn't exist.");
+  const body = await getDoc(doc(db, "posts", id, "body", "main"));
+  const source = body.data()?.source;
+  return { post: toStudioPost(snap.id, snap.data()), source: typeof source === "string" ? source : "" };
 }
