@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
 import { AdListItem, LIST_AD_AFTER } from "@/components/AdSlot";
+import { Avatar } from "@/components/comments/Avatar";
+import { StoryItem } from "@/components/StoryItem";
 import { getWriterPage, listPostParams, parseHandle } from "@/lib/posts";
-import { formatDate } from "@/lib/text";
 
 // The page reads the URL to find the writer, so it may wait for the data. Without this,
 // Netlify's on-request prerender of a handle not built ahead of time fails with a blank 500.
@@ -41,35 +41,35 @@ export default async function WriterPage({ params }: PageProps<"/[handle]">) {
   const adAt = Math.min(LIST_AD_AFTER, posts.length);
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      <h1 className="text-2xl font-bold text-soil">{writer.name}</h1>
-      <p className="mt-1 text-sm text-muted">@{writer.handle}</p>
+    <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-10 pb-16">
+      <header className="flex items-center gap-4 border-b border-soil/20 pb-8">
+        <Avatar name={writer.name} photo={writer.photo} size="size-16" />
+        <div className="min-w-0">
+          <h1 className="text-3xl font-bold leading-tight tracking-tight text-balance text-soil">{writer.name}</h1>
+          <p className="mt-1 text-muted">
+            @{writer.handle} · {posts.length === 1 ? "1 story" : `${posts.length} stories`}
+          </p>
+        </div>
+      </header>
 
-      <h2 className="mt-8 text-sm font-semibold uppercase tracking-wide text-muted">All stories</h2>
-      {posts.length === 0 ? (
-        <p className="mt-3 text-muted">No published stories yet.</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-line">
-          {posts.map((post, i) => (
-            <Fragment key={post.id}>
-              {i === adAt && <AdListItem />}
-              <li className="py-4">
-                <Link
-                  href={`/@${writer.handle}/${post.slug}`}
-                  lang={post.telugu ? "te" : undefined}
-                  className="text-lg font-semibold leading-snug text-leaf underline-offset-4 hover:underline"
-                >
-                  {post.title}
-                </Link>
-                <p className="mt-1 text-sm text-muted">
-                  {formatDate(post.publishedAt)} · {post.minutes} min read
-                </p>
-              </li>
-            </Fragment>
-          ))}
-          {adAt === posts.length && <AdListItem />}
-        </ul>
-      )}
+      <section aria-labelledby="all-stories" className="mt-10">
+        <h2 id="all-stories" className="text-xl font-bold text-soil">
+          All stories
+        </h2>
+        {posts.length === 0 ? (
+          <p className="mt-3 text-muted">No published stories yet.</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-line">
+            {posts.map((post, i) => (
+              <Fragment key={post.id}>
+                {i === adAt && <AdListItem />}
+                <StoryItem post={post} writer={writer} />
+              </Fragment>
+            ))}
+            {adAt === posts.length && <AdListItem />}
+          </ul>
+        )}
+      </section>
     </main>
   );
 }
