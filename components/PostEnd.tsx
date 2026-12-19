@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Avatar } from "@/components/comments/Avatar";
+import { StoryItem } from "@/components/StoryItem";
 import type { PostCard, Writer } from "@/lib/posts";
-import { formatDate, isTelugu } from "@/lib/text";
 
 /** Who wrote the post, with the way to their other stories. Sits right after the post. */
 export function WriterCard({ writer }: { writer: Writer }) {
@@ -32,26 +32,7 @@ export function MoreFromWriter({ writer, posts }: { writer: Writer; posts: PostC
       </h2>
       <ul className="mt-2 divide-y divide-line">
         {posts.map((post) => (
-          <li key={post.id} className="py-4">
-            <Link
-              href={`/@${writer.handle}/${post.slug}`}
-              lang={post.telugu ? "te" : undefined}
-              className="text-lg font-semibold leading-snug text-leaf underline-offset-4 hover:underline"
-            >
-              {post.title}
-            </Link>
-            {post.excerpt && (
-              <p
-                lang={isTelugu(post.excerpt) ? "te" : undefined}
-                className="mt-1 line-clamp-2 leading-relaxed text-ink/80"
-              >
-                {post.excerpt}
-              </p>
-            )}
-            <p className="mt-1 text-sm text-muted">
-              {formatDate(post.publishedAt)} · {post.minutes} min read
-            </p>
-          </li>
+          <StoryItem key={post.id} post={post} writer={writer} />
         ))}
       </ul>
     </section>

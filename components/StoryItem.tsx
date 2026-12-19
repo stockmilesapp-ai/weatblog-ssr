@@ -1,0 +1,43 @@
+import Link from "next/link";
+import { Avatar } from "@/components/comments/Avatar";
+import type { PostCard, Writer } from "@/lib/posts";
+import { formatDate, isTelugu } from "@/lib/text";
+
+type Props = {
+  post: PostCard;
+  writer: Pick<Writer, "handle" | "name" | "photo">;
+  /** Show who wrote it: on lists with several writers. Off on a writer's own page. */
+  showWriter?: boolean;
+};
+
+/** One story in a list (`<ul>`): title, a two-line excerpt, date and reading time. */
+export function StoryItem({ post, writer, showWriter = false }: Props) {
+  return (
+    <li className="py-5">
+      {showWriter && (
+        <Link
+          href={`/@${writer.handle}`}
+          className="mb-2 flex w-fit items-center gap-2 text-sm font-medium text-ink underline-offset-4 hover:underline"
+        >
+          <Avatar name={writer.name} photo={writer.photo} size="size-6" />
+          {writer.name}
+        </Link>
+      )}
+      <Link
+        href={`/@${writer.handle}/${post.slug}`}
+        lang={post.telugu ? "te" : undefined}
+        className="text-lg font-semibold leading-snug text-leaf underline-offset-4 hover:underline"
+      >
+        {post.title}
+      </Link>
+      {post.excerpt && (
+        <p lang={isTelugu(post.excerpt) ? "te" : undefined} className="mt-1 line-clamp-2 leading-relaxed text-ink/80">
+          {post.excerpt}
+        </p>
+      )}
+      <p className="mt-1.5 text-sm text-muted">
+        {formatDate(post.publishedAt)} · {post.minutes} min read
+      </p>
+    </li>
+  );
+}

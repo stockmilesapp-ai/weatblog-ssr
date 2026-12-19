@@ -132,7 +132,7 @@ export async function getPostPage(handle: string, slug: string): Promise<PostPag
   };
 }
 
-export type RecentPost = { writer: Pick<Writer, "handle" | "name">; post: PostCard };
+export type RecentPost = { writer: Pick<Writer, "handle" | "name" | "photo">; post: PostCard };
 
 /**
  * The newest published code posts from all writers, for the home page and for prerendering.
@@ -149,7 +149,10 @@ export async function getRecentPosts(limit = 50): Promise<RecentPost[]> {
       uids.map(async (uid) => {
         const user = (await getDocument(`users/${uid}`))?.data;
         const handle = user?.status === "active" ? text(user.handle) : "";
-        return [uid, handle ? { handle, name: text(user?.displayName) || `@${handle}` } : null] as const;
+        const writer = handle
+          ? { handle, name: text(user?.displayName) || `@${handle}`, photo: text(user?.photoURL) || null }
+          : null;
+        return [uid, writer] as const;
       }),
     ),
   );
