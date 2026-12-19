@@ -1,0 +1,93 @@
+// Test data for the Firebase Emulator: three accounts and one published code post.
+// Writes ONLY to the emulator: it stops unless FIRESTORE_EMULATOR_HOST and
+// FIREBASE_AUTH_EMULATOR_HOST point at localhost, and the project is a "demo-" project,
+// which Firebase never connects to a real database.
+//
+// Run by `npm run dev:studio` (firebase emulators:exec sets both variables).
+
+const PROJECT = "demo-weatblog";
+const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST ?? "";
+const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? "";
+const isLocal = (host) => /^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(host);
+
+if (!isLocal(firestoreHost) || !isLocal(authHost)) {
+  console.error("seed-emulator: not running against the emulator, so nothing was written.");
+  process.exit(1);
+}
+
+const docs = `http://${firestoreHost}/v1/projects/${PROJECT}/databases/(default)/documents`;
+// The emulator lets "Bearer owner" write past the security rules, like the Admin SDK.
+const owner = { Authorization: "Bearer owner", "Content-Type": "application/json" };
+
+/** A Google account in the Auth emulator, so its sign-in popup can list it. Returns the uid. */
+async function googleAccount({ sub, email, name }) {
+  const idToken = JSON.stringify({ sub, email, name, email_verified: true });
+  const res = await fetch(
+    `http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=emulator`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestUri: "http://localhost",
+        postBody: `id_token=${encodeURIComponent(idToken)}&providerId=google.com`,
+        returnSecureToken: true,
+      }),
+    },
+  );
+  if (!res.ok) throw new Error(`Auth emulator: ${res.status} ${await res.text()}`);
+  return (await res.json()).localId;
+}
+
+const encode = (value) => {
+  if (value instanceof Date) return { timestampValue: value.toISOString() };
+  if (value === null) return { nullValue: null };
+  if (typeof value === "boolean") return { booleanValue: value };
+  if (typeof value === "number") return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
+  if (Array.isArray(value)) return { arrayValue: { values: value.map(encode) } };
+  return { stringValue: String(value) };
+};
+
+async function put(path, data) {
+  const fields = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, encode(v)]));
+  const res = await fetch(`${docs}/${path}`, { method: "PATCH", headers: owner, body: JSON.stringify({ fields }) });
+  if (!res.ok) throw new Error(`Firestore emulator ${path}: ${res.status} ${await res.text()}`);
+}
+
+const now = new Date();
+
+const writer = await googleAccount({ sub: "seed-writer", email: "writer@example.com", name: "Test Writer" });
+const reader = await googleAccount({ sub: "seed-reader", email: "reader@example.com", name: "Test Reader" });
+const pending = await googleAccount({ sub: "seed-pending", email: "pending@example.com", name: "Pending Writer" });
+
+const user = (name, role, status, handle) => ({
+  displayName: name, photoURL: null, role, status, handle, createdAt: now, lastLoginAt: now,
+});
+await put(`users/${writer}`, { ...user("Test Writer", "platform_admin", "active", "veera"), approvedAt: now });
+await put(`users/${reader}`, user("Test Reader", "reader", "active", null));
+await put(`users/${pending}`, user("Pending Writer", "writer", "pending", null));
+await put("handles/veera", { uid: writer });
+
+const postId = "seedpost0001";
+await put(`posts/${postId}`, {
+  ownerUid: writer,
+  format: "html",
+  status: "published",
+  title: "Hello from the emulator",
+  slug: "hello-from-the-emulator",
+  excerpt: "A test post that lives only in the Firebase Emulator.",
+  readingMinutes: 1,
+  tags: [],
+  category: null,
+  commentsClosed: false,
+  createdAt: now,
+  updatedAt: now,
+  publishedAt: now,
+});
+await put(`posts/${postId}/body/main`, {
+  html: '<div data-post-root lang="en"><div data-post-body><h1>Hello from the emulator</h1><p>This post exists only on this computer.</p></div></div>',
+  css: "",
+  source: "",
+  updatedAt: now,
+});
+
+console.log("seed-emulator: 3 accounts (writer@, reader@, pending@example.com) and 1 post written to the emulator.");

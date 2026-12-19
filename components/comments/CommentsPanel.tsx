@@ -6,7 +6,7 @@
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { FirebaseError } from "firebase/app";
-import { signIn, signOut, useAuth, type Viewer } from "./auth";
+import { signIn, signOut, useAuth, type Viewer } from "@/lib/client/auth";
 import { Avatar } from "./Avatar";
 import { addComment, deleteComment, loadComments, MAX_COMMENTS, type PostComment } from "./commentData";
 import type { CommentsProps } from "./Comments";

@@ -1,5 +1,5 @@
-// Google sign-in for commenting, ported from the old app (features/auth/auth.ts,
-// features/account/account.ts ensureUser, app/store/useAuthStore.ts), reader side only.
+// Google sign-in for comments and the studio, ported from the old app (features/auth/auth.ts,
+// features/account/account.ts ensureUser and requestWriterRole, app/store/useAuthStore.ts).
 import { useSyncExternalStore } from "react";
 import { FirebaseError } from "firebase/app";
 import {
@@ -31,16 +31,27 @@ export type AuthState = {
   error: string | null;
 };
 
-let state: AuthState = { status: "loading", viewer: null, signingIn: false, error: null };
+// The server never knows who is signed in: it always renders "loading", and so does the
+// browser's first render, so the two match. Firebase then fills in the real state.
+const LOADING: AuthState = { status: "loading", viewer: null, signingIn: false, error: null };
+let state: AuthState = LOADING;
 const listeners = new Set<() => void>();
 const set = (changes: Partial<AuthState>) => {
   state = { ...state, ...changes };
   listeners.forEach((l) => l());
 };
 
+/** Where a sign-in started. It decides the account a first sign-in creates, as in the old app. */
+export type SignInIntent = "reader" | "writer";
+// Kept across a redirect sign-in, which reloads the page.
+const INTENT_KEY = "weatblog-sign-in-intent";
+const readIntent = (): SignInIntent =>
+  typeof sessionStorage !== "undefined" && sessionStorage.getItem(INTENT_KEY) === "writer" ? "writer" : "reader";
+
 /**
- * users/{uid}: on first sign-in from a post, an active reader (the only shape the rules allow).
- * Later sign-ins update lastLoginAt, and the name/photo if they changed in Google.
+ * users/{uid}: on first sign-in, an active reader (from a post) or a pending writer (from the
+ * studio), the only two shapes the rules allow. Later sign-ins update lastLoginAt, and the
+ * name/photo if they changed in Google.
  */
 async function ensureUser(user: User): Promise<Viewer> {
   const ref = doc(db, "users", user.uid);
@@ -49,16 +60,19 @@ async function ensureUser(user: User): Promise<Viewer> {
   const photo = user.photoURL ?? null;
 
   if (!snap.exists()) {
+    const writer = readIntent() === "writer";
+    const role = writer ? "writer" : "reader";
+    const status = writer ? "pending" : "active";
     await setDoc(ref, {
       displayName: name,
       photoURL: photo,
-      role: "reader",
-      status: "active",
+      role,
+      status,
       handle: null,
       createdAt: serverTimestamp(),
       lastLoginAt: serverTimestamp(),
     });
-    return { uid: user.uid, name, photo, role: "reader", status: "active", handle: null };
+    return { uid: user.uid, name, photo, role, status, handle: null };
   }
 
   const data = snap.data();
@@ -72,7 +86,7 @@ async function ensureUser(user: User): Promise<Viewer> {
 let started = false;
 
 function start() {
-  if (started) return;
+  if (started || typeof window === "undefined") return;
   started = true;
   onAuthStateChanged(auth, (user) => {
     if (!user) return set({ status: "signed-out", viewer: null });
@@ -97,7 +111,7 @@ export function useAuth(): AuthState {
       return () => listeners.delete(listener);
     },
     () => state,
-    () => state,
+    () => LOADING,
   );
 }
 
@@ -106,8 +120,9 @@ const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 
 /** Popup first, so the reader stays on the page. In-app browsers block popups: redirect instead. */
-export async function signIn() {
+export async function signIn(intent: SignInIntent = "reader") {
   set({ signingIn: true, error: null });
+  sessionStorage.setItem(INTENT_KEY, intent);
   try {
     await signInWithPopup(auth, provider);
   } catch (error) {
@@ -125,6 +140,18 @@ export async function signIn() {
 }
 
 export const signOut = () => firebaseSignOut(auth);
+
+/** Writers and the site owner may use the studio, once an admin has approved them. */
+export const canUseStudio = (viewer: Viewer | null) =>
+  !!viewer && viewer.status === "active" && (viewer.role === "writer" || viewer.role === "platform_admin");
+
+/** A reader asks to become a writer: reader/active becomes writer/pending (the rules allow only this). */
+export async function requestWriterRole() {
+  const viewer = state.viewer;
+  if (!viewer) return;
+  await updateDoc(doc(db, "users", viewer.uid), { role: "writer", status: "pending" });
+  set({ viewer: { ...viewer, role: "writer", status: "pending" } });
+}
 
 /** Message for the reader; null when they closed the popup themselves. */
 function errorMessage(error: unknown): string | null {

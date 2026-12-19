@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -29,9 +27,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${pacifico.variable} h-full`}>
       <body className="flex min-h-full flex-col">
-        <SiteHeader />
+        {/* Reader pages add the site header and footer in app/(site)/layout.tsx; the studio has its own. */}
         {children}
-        <SiteFooter />
       </body>
     </html>
   );

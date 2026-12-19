@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "dev:studio": "PATH=\"$(brew --prefix openjdk 2>/dev/null)/bin:$PATH\" firebase emulators:exec --only auth,firestore --project demo-weatblog --ui \"node scripts/seed-emulator.mjs && NEXT_DIST_DIR=.next-emulator NEXT_PUBLIC_FIREBASE_EMULATOR=1 next dev --port 3001\""
   },
   "dependencies": {
     "@tiptap/core": "^3.35.3",
@@ -29,6 +30,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "firebase-tools": "^16.0.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }
