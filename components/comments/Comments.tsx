@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, useSyncExternalStore } from "react";
 import { MessageIcon, SpinnerIcon } from "./icons";
 
 // Same as the old app: the comments document is read only when the reader taps "Comments".
@@ -9,24 +9,41 @@ const CommentsPanel = lazy(() => import("./CommentsPanel"));
 
 export type CommentsProps = { postId: string; postOwnerUid: string; closed: boolean };
 
+// A link to the post ending in #comments (the studio's "Reply on the post") opens them at once
+const onHashChange = (notify: () => void) => {
+  window.addEventListener("hashchange", notify);
+  return () => window.removeEventListener("hashchange", notify);
+};
+const hashIsComments = () => window.location.hash === "#comments";
+
 export function Comments(props: CommentsProps) {
-  const [open, setOpen] = useState(false);
+  const [pressed, setPressed] = useState(false);
+  const linked = useSyncExternalStore(onHashChange, hashIsComments, () => false);
 
-  if (!open) {
-    return (
-      <section aria-label="Comments" className="border-t border-line pt-6">
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink hover:border-leaf hover:text-leaf"
-        >
-          <MessageIcon />
-          Comments
-        </button>
-      </section>
-    );
-  }
+  // One id around every state, so #comments lands in the same place before and after they open
+  return (
+    <div id="comments" className="scroll-mt-20">
+      {pressed || linked ? <OpenComments {...props} /> : <ClosedComments onOpen={() => setPressed(true)} />}
+    </div>
+  );
+}
 
+function ClosedComments({ onOpen }: { onOpen: () => void }) {
+  return (
+    <section aria-label="Comments" className="border-t border-line pt-6">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink hover:border-leaf hover:text-leaf"
+      >
+        <MessageIcon />
+        Comments
+      </button>
+    </section>
+  );
+}
+
+function OpenComments(props: CommentsProps) {
   return (
     <Suspense
       fallback={

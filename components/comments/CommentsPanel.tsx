@@ -44,6 +44,13 @@ export default function CommentsPanel(props: CommentsProps) {
     };
   }, [props.postId]);
 
+  // Opened by a #comments link: the story's cards above may have grown the page since the jump,
+  // so go to the comments again once they're here
+  const ready = loaded.status === "ready";
+  useEffect(() => {
+    if (ready && window.location.hash === "#comments") document.getElementById("comments")?.scrollIntoView();
+  }, [ready]);
+
   return (
     <section aria-labelledby="comments-title" className="flex flex-col gap-5 border-t border-line pt-6">
       <h2 id="comments-title" className="flex items-center gap-2 text-xl font-bold text-soil">

@@ -64,7 +64,7 @@ function Problem({ text }: { text: string }) {
       <p role="alert" className="leading-relaxed text-ink/80">
         {text}
       </p>
-      <Link href="/studio" className="mt-4 inline-block py-1 font-semibold text-leaf underline underline-offset-4">
+      <Link href="/studio/posts" className="mt-4 inline-block py-1 font-semibold text-leaf underline underline-offset-4">
         ← Back to your posts
       </Link>
     </section>

@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Avatar } from "@/components/comments/Avatar";
 import { GoogleG, SpinnerIcon } from "@/components/comments/icons";
 import { canUseStudio, requestWriterRole, signIn, signOut, useAuth } from "@/lib/client/auth";
@@ -13,11 +14,40 @@ import { canUseStudio, requestWriterRole, signIn, signOut, useAuth } from "@/lib
  */
 export function StudioGate({ children }: { children: ReactNode }) {
   const { status, viewer } = useAuth();
+  // The editor takes the whole window. Decided by the address, not by looking for the editor in
+  // the page: Next keeps pages you left hidden in the document, so a hidden editor would still count.
+  const wide = WIDE.test(usePathname());
+  const writer = viewer !== null && canUseStudio(viewer);
+
+  const content =
+    status === "loading" ? (
+      <p className="flex items-center gap-2 text-muted" role="status">
+        <SpinnerIcon /> Loading…
+      </p>
+    ) : !viewer ? (
+      <SignInCard />
+    ) : writer ? (
+      children
+    ) : viewer.status === "blocked" ? (
+      <Notice title="This account can't use the studio">
+        If you think this is a mistake, write to the address on the{" "}
+        <Link href="/privacy" className="font-semibold text-leaf underline underline-offset-4">
+          Privacy
+        </Link>{" "}
+        page.
+      </Notice>
+    ) : viewer.role === "reader" ? (
+      <RequestWriter />
+    ) : (
+      <Notice title="Waiting for approval">
+        Your request to write on WeAtBlog has been sent. You can use the studio as soon as it&apos;s approved.
+      </Notice>
+    );
 
   return (
     <>
       <header className="sticky top-0 z-10 border-b border-line bg-cream">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4">
           <p className="flex items-baseline gap-3">
             <Link href="/" className="font-logo text-xl tracking-[1px] text-soil no-underline" aria-label="WeAtBlog home">
               WeAt Blog
@@ -39,33 +69,53 @@ export function StudioGate({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      {/* The editor marks itself data-studio-wide: then the frame gives it the whole width and height */}
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-10 pb-16 has-[[data-studio-wide]]:max-w-none has-[[data-studio-wide]]:p-0">
-        {status === "loading" ? (
-          <p className="flex items-center gap-2 text-muted" role="status">
-            <SpinnerIcon /> Loading…
-          </p>
-        ) : !viewer ? (
-          <SignInCard />
-        ) : canUseStudio(viewer) ? (
-          children
-        ) : viewer.status === "blocked" ? (
-          <Notice title="This account can't use the studio">
-            If you think this is a mistake, write to the address on the{" "}
-            <Link href="/privacy" className="font-semibold text-leaf underline underline-offset-4">
-              Privacy
-            </Link>{" "}
-            page.
-          </Notice>
-        ) : viewer.role === "reader" ? (
-          <RequestWriter />
-        ) : (
-          <Notice title="Waiting for approval">
-            Your request to write on WeAtBlog has been sent. You can use the studio as soon as it&apos;s approved.
-          </Notice>
-        )}
-      </main>
+      {wide && writer ? (
+        <main className="w-full flex-1">{content}</main>
+      ) : (
+        <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col md:flex-row md:gap-10 md:px-4">
+          {writer && <StudioNav />}
+          <main className="min-w-0 flex-1 px-4 pt-8 pb-16 md:px-0 md:pt-10">{content}</main>
+        </div>
+      )}
     </>
+  );
+}
+
+/** The editor's pages: a new post, and editing one */
+const WIDE = /^\/studio\/posts\/(new|[^/]+\/edit)\/?$/;
+
+const NAV = [
+  { href: "/studio", label: "Dashboard", exact: true },
+  { href: "/studio/posts", label: "Posts", exact: false },
+  { href: "/studio/comments", label: "Comments", exact: false },
+] as const;
+
+/** A side menu on wide screens; on a phone, a row of tabs under the header. */
+function StudioNav() {
+  const path = usePathname().replace(/\/$/, "") || "/";
+  return (
+    <nav aria-label="Studio" className="border-b border-line md:w-44 md:shrink-0 md:border-b-0 md:pt-10">
+      <ul className="flex gap-1 overflow-x-auto px-2 md:sticky md:top-24 md:flex-col md:gap-0.5 md:px-0">
+        {NAV.map((item) => {
+          const current = item.exact ? path === item.href : path === item.href || path.startsWith(`${item.href}/`);
+          return (
+            <li key={item.href} className="shrink-0">
+              <Link
+                href={item.href}
+                aria-current={current ? "page" : undefined}
+                className={`block px-3 py-3 text-sm font-semibold no-underline md:rounded-sm md:py-2 ${
+                  current
+                    ? "text-leaf max-md:shadow-[inset_0_-2px_0_var(--color-leaf)] md:bg-leaf/10"
+                    : "text-ink/75 hover:text-leaf md:hover:bg-line/40"
+                }`}
+              >
+                {item.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }
 

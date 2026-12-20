@@ -387,7 +387,7 @@ export function CodeWorkbench({
       // Nothing left to lose: don't ask again on the way out
       setSavedSource(source);
       setSavedSettings(settingsKey(settings));
-      router.push("/studio");
+      router.push("/studio/posts");
     } catch (error) {
       console.error("deletePost failed", error);
       setMessage({ kind: "error", text: "Couldn't delete the post. Please try again." });
@@ -402,7 +402,7 @@ export function CodeWorkbench({
     <div data-studio-wide="" className="flex h-[calc(100dvh-3.5rem)] flex-col">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-2">
         <Link
-          href="/studio"
+          href="/studio/posts"
           onClick={(event) => {
             if (unsafe && !confirm("Leave without saving? Your changes will be lost.")) event.preventDefault();
           }}
