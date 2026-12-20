@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Avatar } from "@/components/comments/Avatar";
 import { RouteLine } from "@/components/StoryCard";
+import { SITE_NAME, SITE_SHARE_IMAGE } from "@/lib/site";
 import { getWriterPage } from "@/lib/posts";
 
 // Navigations here may wait for the data: the writer's cache is too short for an instant shell.
@@ -14,7 +15,15 @@ export const metadata: Metadata = {
   title: "The WeAtBlog Story",
   description: DESCRIPTION,
   alternates: { canonical: "/story" },
-  openGraph: { type: "article", url: "/story", title: "The WeAtBlog Story", description: DESCRIPTION },
+  openGraph: {
+    type: "article",
+    siteName: SITE_NAME,
+    url: "/story",
+    title: "The WeAtBlog Story",
+    description: DESCRIPTION,
+    images: [SITE_SHARE_IMAGE],
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 // The platform's story, not any one writer's page. True facts only: anything new

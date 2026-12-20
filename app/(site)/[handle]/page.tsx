@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/comments/Avatar";
 import { StoryItem } from "@/components/StoryItem";
+import { SITE_NAME, SITE_SHARE_IMAGE } from "@/lib/site";
 import { getWriterPage, listPostParams, parseHandle } from "@/lib/posts";
 
 // The page reads the URL to find the writer, so it may wait for the data. Without this,
@@ -28,7 +29,15 @@ export async function generateMetadata({ params }: PageProps<"/[handle]">): Prom
     title: `${writer.name} (@${writer.handle})`,
     description,
     alternates: { canonical: `/@${writer.handle}` },
-    openGraph: { type: "profile", url: `/@${writer.handle}`, title: writer.name, description },
+    openGraph: {
+      type: "profile",
+      siteName: SITE_NAME,
+      url: `/@${writer.handle}`,
+      title: writer.name,
+      description,
+      images: [SITE_SHARE_IMAGE],
+    },
+    twitter: { card: "summary_large_image" },
   };
 }
 

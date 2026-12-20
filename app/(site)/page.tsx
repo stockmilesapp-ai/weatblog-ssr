@@ -1,5 +1,9 @@
+import type { Metadata } from "next";
 import { StoryItem } from "@/components/StoryItem";
 import { getRecentPosts } from "@/lib/posts";
+
+// Title, description and share preview come from the root layout
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 // Navigations here may wait for the data: its cache is too short for an instant shell.
 export const instant = false;

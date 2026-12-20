@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_SHARE_IMAGE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 // The only web font on the site, and only for the logo. Everything else uses the system font.
@@ -15,7 +15,19 @@ export const metadata: Metadata = {
   // Relative URLs in page metadata (canonical, og:image) become full URLs on this address
   metadataBase: SITE_URL,
   title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
-  description: "From Code to Crops: a software engineer becoming a farmer in Andhra Pradesh, learning in public.",
+  description: SITE_DESCRIPTION,
+  // The home page's share preview. Pages with their own openGraph replace this whole block,
+  // so each of them names its picture too.
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    url: "/",
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+    locale: "en_IN",
+    images: [SITE_SHARE_IMAGE],
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

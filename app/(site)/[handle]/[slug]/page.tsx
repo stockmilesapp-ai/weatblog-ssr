@@ -28,7 +28,9 @@ async function load(params: Params) {
 }
 
 const postPath = (page: PostData) => `/@${page.writer.handle}/${page.post.slug}`;
-const imagePath = (page: PostData) => (page.post.shareImageId ? `/img/${page.post.shareImageId}` : null);
+// The writer's own share image, or else a card made from the title (app/og/[handle]/[slug])
+const imagePath = (page: PostData) =>
+  page.post.shareImageId ? `/img/${page.post.shareImageId}` : `/og/${page.writer.handle}/${page.post.slug}`;
 
 /** What Google and WhatsApp read: title, description, image, canonical link. */
 export async function generateMetadata({ params }: PageProps<"/[handle]/[slug]">): Promise<Metadata> {
@@ -51,9 +53,9 @@ export async function generateMetadata({ params }: PageProps<"/[handle]/[slug]">
       publishedTime: post.publishedAt ?? undefined,
       // Open Graph wants a full URL here; metadataBase does not apply to this field
       authors: [new URL(`/@${writer.handle}`, SITE_URL).href],
-      images: image ? [{ url: image, alt: post.title }] : undefined,
+      images: [{ url: image, alt: post.title }],
     },
-    twitter: { card: image ? "summary_large_image" : "summary" },
+    twitter: { card: "summary_large_image" },
   };
 }
 
@@ -70,7 +72,7 @@ function articleJsonLd(page: PostData) {
     datePublished: post.publishedAt ?? undefined,
     url: new URL(postPath(page), SITE_URL).href,
     mainEntityOfPage: new URL(postPath(page), SITE_URL).href,
-    image: image ? new URL(image, SITE_URL).href : undefined,
+    image: new URL(image, SITE_URL).href,
     author: { "@type": "Person", name: writer.name, url: new URL(`/@${writer.handle}`, SITE_URL).href },
     publisher: { "@type": "Organization", name: SITE_NAME, url: SITE_URL.href },
   };
