@@ -69,23 +69,23 @@ export async function addCounts(counts: Increments, at = new Date()) {
 }
 
 /**
- * Published post ids from most to least viewed (all time), for the home page's "Most viewed"
- * order. Only the order leaves the server, never the numbers: readers can't see the totals.
- * Without a key (local `next dev`) or on any error: [], and "Most viewed" falls back to newest.
+ * All-time views per post id, for the counts on story cards and the home page's "Most viewed"
+ * order. Read once and kept for 15 minutes, so the cards on every page cost no extra reads.
+ * Without a key (local `next dev`) or on any error: {}, so no counts show and "Most viewed"
+ * falls back to newest.
  */
-export async function postViewOrder(): Promise<string[]> {
+export async function postViewCounts(): Promise<Record<string, number>> {
   "use cache";
   cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
   try {
     const db = store();
-    if (!db) return [];
+    if (!db) return {};
     const views = (await db.doc("traffic/total").get()).get("postViews") as Record<string, unknown> | undefined;
-    return Object.entries(views ?? {})
-      .flatMap(([id, n]) => (typeof n === "number" && n > 0 ? [[id, n] as const] : []))
-      .sort((a, b) => b[1] - a[1])
-      .map(([id]) => id);
+    return Object.fromEntries(
+      Object.entries(views ?? {}).filter((entry): entry is [string, number] => typeof entry[1] === "number" && entry[1] > 0),
+    );
   } catch (error) {
-    console.error("Reading the view order failed", error);
-    return [];
+    console.error("Reading the view counts failed", error);
+    return {};
   }
 }

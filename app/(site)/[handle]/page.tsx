@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/comments/Avatar";
-import { StoryItem } from "@/components/StoryItem";
+import { StoryGrid } from "@/components/StoryGrid";
+import { categoryColours } from "@/lib/categoryColors";
+import { postViewCounts } from "@/lib/server/trafficStore";
+import { shownViews } from "@/lib/text";
 import { SITE_NAME, SITE_SHARE_IMAGE } from "@/lib/site";
-import { getWriterPage, listPostParams, parseHandle } from "@/lib/posts";
+import { getRecentPosts, getWriterPage, listPostParams, parseHandle } from "@/lib/posts";
 
 // The page reads the URL to find the writer, so it may wait for the data. Without this,
 // Netlify's on-request prerender of a handle not built ahead of time fails with a blank 500.
 export const instant = false;
 
-// Minimal writer page for v1, so the post page's back link works. The designed writer home comes later.
+// A writer's stories as same-size cards, in the home page's category colours.
 export async function generateStaticParams() {
   const handles = new Set((await listPostParams()).map((p) => p.handle));
   return [...handles].map((handle) => ({ handle }));
@@ -45,9 +48,13 @@ export default async function WriterPage({ params }: PageProps<"/[handle]">) {
   const page = await load(params);
   if (!page) notFound();
   const { writer, posts } = page;
+  // The same category colours as the home page, and the cards' view counts (both cached)
+  const [recent, counts] = await Promise.all([getRecentPosts(50), postViewCounts()]);
+  const colours = categoryColours(recent.map((story) => story.post));
+  const views = shownViews(counts, posts.map((post) => post.id));
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-10 pb-16">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-10 pb-16">
       <header className="flex items-center gap-4 border-b border-soil/20 pb-8">
         <Avatar name={writer.name} photo={writer.photo} size="size-16" />
         <div className="min-w-0">
@@ -65,11 +72,7 @@ export default async function WriterPage({ params }: PageProps<"/[handle]">) {
         {posts.length === 0 ? (
           <p className="mt-3 text-muted">No published stories yet.</p>
         ) : (
-          <ul className="mt-2 divide-y divide-line">
-            {posts.map((post) => (
-              <StoryItem key={post.id} post={post} writer={writer} />
-            ))}
-          </ul>
+          <StoryGrid stories={posts.map((post) => ({ writer, post }))} colours={colours} views={views} uniform />
         )}
       </section>
     </main>

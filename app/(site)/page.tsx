@@ -5,7 +5,8 @@ import { StoryBrowser, StoryControls } from "@/components/home/StoryBrowser";
 import { StoryGrid } from "@/components/StoryGrid";
 import { categoryColours } from "@/lib/categoryColors";
 import { getRecentPosts } from "@/lib/posts";
-import { postViewOrder } from "@/lib/server/trafficStore";
+import { postViewCounts } from "@/lib/server/trafficStore";
+import { shownViews } from "@/lib/text";
 
 // Title, description and share preview come from the root layout
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -15,11 +16,12 @@ export const instant = false;
 
 // The newest stories from all writers, as a grid of cards in mixed sizes (components/StoryGrid).
 export default async function HomePage() {
-  const [stories, viewOrder] = await Promise.all([getRecentPosts(50), postViewOrder()]);
+  const [stories, counts] = await Promise.all([getRecentPosts(50), postViewCounts()]);
   const colours = categoryColours(stories.map(({ post }) => post));
-  // Only ids of posts on this page leave the server, in order
-  const listed = new Set(stories.map(({ post }) => post.id));
-  const order = viewOrder.filter((id) => listed.has(id));
+  const ids = stories.map(({ post }) => post.id);
+  // "Most viewed" order for the posts on this page; the numbers only for the cards that show one
+  const order = ids.filter((id) => counts[id]).sort((a, b) => counts[b] - counts[a]);
+  const views = shownViews(counts, ids);
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-16">
@@ -43,11 +45,11 @@ export default async function HomePage() {
             fallback={
               <>
                 <StoryControls options={categoryOptions(stories, colours)} shown={stories.length} total={stories.length} />
-                <StoryGrid stories={stories} colours={colours} />
+                <StoryGrid stories={stories} colours={colours} views={views} />
               </>
             }
           >
-            <StoryBrowser stories={stories} colours={colours} viewOrder={order} />
+            <StoryBrowser stories={stories} colours={colours} viewOrder={order} views={views} />
           </Suspense>
         )}
       </section>

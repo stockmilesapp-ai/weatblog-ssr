@@ -27,14 +27,24 @@ export function WriterCard({ writer }: { writer: Writer }) {
  * A few of the writer's other posts, so a reader who finished has somewhere to go: cards like the
  * home page's, all one size, in the home page's category colours.
  */
-export function MoreFromWriter({ writer, posts, colours }: { writer: Writer; posts: PostCard[]; colours: CategoryColours }) {
+export function MoreFromWriter({
+  writer,
+  posts,
+  colours,
+  views,
+}: {
+  writer: Writer;
+  posts: PostCard[];
+  colours: CategoryColours;
+  views: Record<string, number>;
+}) {
   if (posts.length === 0) return null;
   return (
     <section aria-labelledby="more-from" className="mt-10">
       <h2 id="more-from" className="text-xl font-bold text-soil">
         More from {writer.name}
       </h2>
-      <StoryGrid stories={posts.map((post) => ({ writer, post }))} colours={colours} uniform />
+      <StoryGrid stories={posts.map((post) => ({ writer, post }))} colours={colours} views={views} uniform />
     </section>
   );
 }

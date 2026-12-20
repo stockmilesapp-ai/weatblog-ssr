@@ -7,7 +7,9 @@ import { NextLesson } from "@/components/NextLesson";
 import { MoreFromWriter, WriterCard } from "@/components/PostEnd";
 import { categoryColours } from "@/lib/categoryColors";
 import { getPostPage, getRecentPosts, listPostParams, parseHandle, type PostPage as PostData } from "@/lib/posts";
+import { postViewCounts } from "@/lib/server/trafficStore";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { shownViews } from "@/lib/text";
 
 // The page reads the URL to find the post, so it may wait for the data. Without this,
 // Netlify's on-request prerender of a post not built ahead of time fails with a blank 500.
@@ -84,8 +86,10 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
   const page = await load(params);
   if (!page) notFound();
   const { writer, post, content, next, more } = page;
-  // The same category colours as the home page (cached, so no extra wait)
-  const colours = categoryColours((await getRecentPosts(50)).map((story) => story.post));
+  // The same category colours as the home page, and the cards' view counts (both cached)
+  const [recent, counts] = await Promise.all([getRecentPosts(50), postViewCounts()]);
+  const colours = categoryColours(recent.map((story) => story.post));
+  const views = shownViews(counts, more.map((card) => card.id));
 
   return (
     <main className="flex-1">
@@ -119,7 +123,7 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
           <WriterCard writer={writer} />
         </div>
         {next && <NextLesson handle={writer.handle} post={next} />}
-        <MoreFromWriter writer={writer} posts={more} colours={colours} />
+        <MoreFromWriter writer={writer} posts={more} colours={colours} views={views} />
       </div>
     </main>
   );

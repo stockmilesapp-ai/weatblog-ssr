@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/comments/Avatar";
 import { colourOf, type CategoryColours } from "@/lib/categoryColors";
 import type { RecentPost } from "@/lib/posts";
-import { categoryLabel, formatDate, isTelugu } from "@/lib/text";
+import { categoryLabel, formatDate, isTelugu, viewsLabel } from "@/lib/text";
 
 /**
  * Stories as a grid of cards in four sizes, like a magazine page. The first story is the feature;
@@ -34,14 +34,17 @@ export function StoryGrid({
   colours,
   heading = "h3",
   uniform = false,
+  views = {},
 }: {
   stories: RecentPost[];
   colours: CategoryColours;
+  /** Views per post id, already limited to the ones worth showing (lib/text shownViews) */
+  views?: Record<string, number>;
   /** The card titles' level: h4 when the grid sits under a category heading */
   heading?: "h3" | "h4";
   /**
-   * Every card the same size, at most 2 columns, without the writer line: for "More from" under
-   * a post, where a feature card would compete with the post just read.
+   * Every card the same size, at most 2 columns, without the writer line: for one writer's
+   * stories ("More from" under a post, and the writer page), where the writer is already named.
    */
   uniform?: boolean;
 }) {
@@ -57,6 +60,7 @@ export function StoryGrid({
           colour={colourOf(colours, story.post.category)}
           heading={heading}
           showWriter={!uniform}
+          views={views[story.post.id]}
         />
       ))}
     </ul>
@@ -69,12 +73,14 @@ function StoryTile({
   colour,
   heading: Heading,
   showWriter,
+  views,
 }: {
   story: RecentPost;
   size: Size;
   colour: string;
   heading: "h3" | "h4";
   showWriter: boolean;
+  views?: number;
 }) {
   const feature = size === "feature";
   const label = categoryLabel(post.category);
@@ -138,6 +144,13 @@ function StoryTile({
         </span>
         <span>
           {formatDate(post.publishedAt)} · {post.minutes} min read
+          {views !== undefined && (
+            <>
+              {" · "}
+              <span aria-hidden="true">{viewsLabel(views).short}</span>
+              <span className="sr-only">{viewsLabel(views).full}</span>
+            </>
+          )}
         </span>
       </p>
     </li>

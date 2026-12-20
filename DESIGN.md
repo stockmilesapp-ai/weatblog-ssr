@@ -96,12 +96,12 @@ A well-made notebook kept by someone learning in public: plain paper, brown ink 
 
 The app owns only the frame. Code posts bring their own design and render untouched in a shadow root, edge to edge; the frame around them (header, back link, comments, writer card, story lists, footer) stays quiet so the writer's page leads. Depth comes from hairline rules. The one decorative voice is the Pacifico logo.
 
-**Story lists are the exception.** The home page shows stories as a grid of white cards in mixed sizes, like a magazine page without photos, with a category filter and a sort order above them; "More from {writer}" under a post uses the same cards, all one size. Each category has its own colour. Everything else stays flat and ruled.
+**Story lists are the exception.** The home page shows stories as a grid of white cards in mixed sizes, like a magazine page without photos, with a category filter and a sort order above them; "More from {writer}" under a post and the writer page use the same cards, all one size. Each category has its own colour. Everything else stays flat and ruled.
 
 Rejected on purpose: startup gloss (gradients, glossy cards, glass), dark mode, web fonts beyond the logo, and eyebrow labels over headings.
 
 **Key Characteristics:**
-- Flat cream ground. Reading pages are one column, at most 48rem wide; the home page grid is up to 72rem.
+- Flat cream ground. Reading pages are one column, at most 48rem wide; the home page and writer page grids are up to 72rem.
 - Soil for headings and rules, leaf for anything you can tap.
 - One system sans for English and Telugu, with more line height for Telugu.
 - Hairline rules instead of cards and shadows, except the story cards in story lists.
@@ -153,10 +153,10 @@ Identity colours for categories, used for the pill's text and dot, the dot in th
 
 ## Layout
 - One centred column, max width 48rem (768px), with a 16px gutter. Designed first for a 375px phone.
-- The home page, header and footer are up to 72rem (1152px) wide, so the logo lines up with the card grid. Reading pages keep their 48rem column inside them.
+- The home page, the writer page, header and footer are up to 72rem (1152px) wide, so the logo lines up with the card grid. Reading pages keep their 48rem column inside them.
 - The home grid: 1 column on phones, 2 from 640px, 3 from 1024px, with 16px gaps and rows at least 200px tall, packed densely so gaps only appear in the last row.
 - Page rhythm: 40px above the page header, 32px below it to its rule, 40px between sections, 64px at the bottom before the footer. The home page has no page header: "All stories" sits 24px under the site header.
-- Story rows have 20px above and below, separated by hairline rules. Lists hold stories only, with no banners.
+- Story lists hold stories only, with no banners.
 - A post page has no site title header: the back link, then the writer's own design full width, then the frame continues in the column.
 - The header is sticky and 56px tall, so a post's "#section" links can leave room for it.
 
@@ -177,24 +177,23 @@ No other shadows anywhere.
 ### Site header
 Quiet and always there. Cream, sticky, 56px, a hairline bottom rule, the Pacifico logo in soil linking home, and a small leaf "Story" link on the right.
 
-### Story row (`StoryItem`)
-The unit of the writer page. Optional byline (24px avatar and the writer's name, linking to their page) on lists with several writers; the title in leaf; a two-line excerpt in ink at 80%; then the category pill and date · minutes in muted. One-line titles get 2px of padding so they stay at least 24px tall to tap. Here the pill is always leaf (not the category's own colour).
-
 ### Category pill
 A small white pill with a 1px ring, 12px semibold text, and "Category:" for screen readers only. In story rows: leaf text with a leaf ring at 30%. On home cards: the category's colour for the text and a 6px dot, with a ring of that colour at 35%. A post without a category says "Other".
 
-### Story grid (`StoryGrid`, home page and "More from")
+### Story grid (`StoryGrid`, home page, "More from" and the writer page)
 Stories as white cards in four sizes, set by a card's place in the list, never by its content, so the layout stays stable while filtering:
 - **Feature** (the first story; 2 columns × 2 rows): a 32px avatar, the large title, up to 6 lines of excerpt, the card tinted 7% with its category colour, and the category's name in Pacifico, faint (13% opacity), bottom right, sized to the card. The faint word is hidden on phones.
 - Then a repeating pattern of **Standard** (1 × 1, 3 lines of excerpt), **Wide** (2 × 1, 2 lines) and **Tall** (1 × 2, up to 9 lines): standard, standard, wide, standard, tall, standard, standard, wide.
 - On phones every card is full width; only the text length differs.
-- Every card: 20px padding (24px from 640px), then the writer (its own link, above the card link), the title in soil as the card's one link, stretched over the whole card, the excerpt in ink at 80%, then the category pill and date · minutes pinned to the bottom. Keyboard focus outlines the whole card in leaf.
+- Every card: 20px padding (24px from 640px), then the writer (its own link, above the card link), the title in soil as the card's one link, stretched over the whole card, the excerpt in ink at 80%, then the category pill and date · minutes · views pinned to the bottom.
+- **Views:** all-time opens, rounded ("50 views", "1.2k views"; screen readers hear "1,234 views"), shown only from 10 views, so a new story never looks unread. With no count (counting off, a read error, or under 10) the views part is left out, never "0 views".
+- **One writer's stories** (the writer page, and "More from {writer}" under a post): every card Standard, 1 column on phones and 2 from 640px, without the writer line, since the page already names them. Keyboard focus outlines the whole card in leaf.
 - Under "Category A–Z" each category gets its own heading (a colour dot and the name in soil) and its own grid, starting with a feature card; card titles step down to h4.
 
 ### Home controls (`StoryBrowser`, `CategorySelect`)
 Above the grid: "All stories" with the story count beside it ("3 stories", or "Showing 2 of 3", announced politely), and two 40px white controls with a line ring that turns leaf on hover. On computers and tablets they share one row, heading left and controls right. On phones the heading and count share a line (count on the right), and below it the two controls sit side by side, half the width each, without their "Category:" and "Sort:" prefixes (screen readers still hear them); a long choice is cut off with "…".
 - **Category:** a button reading "Category: All categories", or the chosen names ("Farming, Devotional"), or "3 categories". It opens a panel of checkboxes, each with the category's dot, name and story count, and "Show all" and a leaf "Done" button. Escape, a click outside, or tabbing out closes it; Escape returns focus to the button.
-- **Sort:** a native select named "Sort stories": Newest (default), Oldest, Category A–Z ("Other" last) and Most viewed. Most viewed uses the order of all-time views only; no numbers are ever shown.
+- **Sort:** a native select named "Sort stories": Newest (default), Oldest, Category A–Z ("Other" last) and Most viewed. Most viewed orders by all-time views; the cards show the counts.
 - Both choices live in the address (`/?category=farming,devotional&sort=views`), so a view can be shared and Back works. The server-built first view is all stories, newest first, with the same controls.
 
 ### Post ending
@@ -230,7 +229,7 @@ Keyboard focus is a 2px leaf outline with a 2px offset on every focusable elemen
 - **Do** keep the frame out of code posts: their markup and CSS render untouched in their shadow root.
 
 ### Don't:
-- **Don't** add shadows, gradients, glass or cards to the frame. Story cards in story lists (the home grid and "More from") and the home dropdown are the only cards and shadows; don't spread them to other parts of reading pages.
+- **Don't** add shadows, gradients, glass or cards to the frame. Story cards in story lists (the home grid, "More from" and the writer page) and the home dropdown are the only cards and shadows; don't spread them to other parts of reading pages.
 - **Don't** add a fifth category hue, or a coloured bar down one side of a card.
 - **Don't** show view counts to readers.
 - **Don't** load any web font other than the Pacifico logo.

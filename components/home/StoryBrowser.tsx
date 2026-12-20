@@ -27,8 +27,10 @@ const isSort = (v: string | null): v is Sort => SORTS.some((s) => s.value === v)
 type Props = {
   stories: RecentPost[];
   colours: CategoryColours;
-  /** Post ids, most viewed first; only the order, never the counts */
+  /** Post ids, most viewed first */
   viewOrder: string[];
+  /** The counts the cards show (lib/text shownViews) */
+  views: Record<string, number>;
 };
 
 const time = (iso: string | null) => (iso ? Date.parse(iso) : 0);
@@ -46,7 +48,7 @@ function sortStories(stories: RecentPost[], sort: Sort, viewOrder: string[]) {
   return list.sort(newest);
 }
 
-export function StoryBrowser({ stories, colours, viewOrder }: Props) {
+export function StoryBrowser({ stories, colours, viewOrder, views }: Props) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -116,11 +118,11 @@ export function StoryBrowser({ stories, colours, viewOrder }: Props) {
                 <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: o.colour }} />
                 {categoryLabel(o.name)}
               </h3>
-              <StoryGrid stories={shown.filter(({ post }) => post.category === o.name)} colours={colours} heading="h4" />
+              <StoryGrid stories={shown.filter(({ post }) => post.category === o.name)} colours={colours} views={views} heading="h4" />
             </section>
           ))
       ) : (
-        <StoryGrid stories={shown} colours={colours} />
+        <StoryGrid stories={shown} colours={colours} views={views} />
       )}
     </>
   );
