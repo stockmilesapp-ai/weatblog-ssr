@@ -52,7 +52,7 @@ export default function CommentsPanel(props: CommentsProps) {
   }, [ready]);
 
   return (
-    <section aria-labelledby="comments-title" className="flex flex-col gap-5 border-t border-line pt-6">
+    <section aria-labelledby="comments-title" className="flex flex-col gap-5">
       <h2 id="comments-title" className="flex items-center gap-2 text-xl font-bold text-soil">
         <MessageIcon className="size-5" />
         Comments

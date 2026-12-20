@@ -36,6 +36,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
       "While you sign in to comment, the comment you started is kept in your browser for a moment, so it isn't lost.",
       "Once you sign in, Firebase keeps you signed in on that device until you sign out.",
       "When you answer a question in a story, your browser remembers that you answered it, and your age group choice if you gave one, so you aren't asked again.",
+      "When you like a story, your browser remembers it, so the heart shows filled when you come back.",
       "So that a visit is counted only once a day, your browser keeps the last day you visited, whether you have visited before, and which stories you opened and read that day. None of this identifies you, and clearing this site's data in your browser removes it.",
     ],
   },
@@ -56,6 +57,13 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "Likes",
+    body: [
+      "You can like a story without signing in. We keep only that you liked it and when, linked to your Google account if you are signed in, or else to a random id that Firebase keeps in your browser. That is how each person counts once.",
+      "Everyone sees how many likes a story has, never who liked it. Tap Like again to take your like back; it is removed and the count goes down.",
+    ],
+  },
+  {
     title: "What other people see",
     body: [
       "When you comment, your Google name and photo appear next to your comment.",
@@ -65,7 +73,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "Other services",
     body: [
-      "Comments and answers are stored in Google Firebase. Profile photos load from Google. Videos inside a story come from YouTube's privacy-enhanced (no-cookie) player.",
+      "Comments, answers and likes are stored in Google Firebase. Profile photos load from Google. Videos inside a story come from YouTube's privacy-enhanced (no-cookie) player.",
     ],
   },
   {
@@ -112,7 +120,7 @@ export default function PrivacyPage() {
             Your data, on request
           </h2>
           <p className="mt-2 max-w-prose leading-relaxed text-ink">
-            To delete your account, comments and answers, or to ask what we keep about you, email{" "}
+            To delete your account, comments, answers and likes, or to ask what we keep about you, email{" "}
             <EmailLink
               user="veerareddy.obula"
               domain="gmail.com"

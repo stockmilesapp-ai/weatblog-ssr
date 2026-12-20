@@ -30,7 +30,7 @@ export function Comments(props: CommentsProps) {
 
 function ClosedComments({ onOpen }: { onOpen: () => void }) {
   return (
-    <section aria-label="Comments" className="border-t border-line pt-6">
+    <section aria-label="Comments">
       <button
         type="button"
         onClick={onOpen}
@@ -47,7 +47,7 @@ function OpenComments(props: CommentsProps) {
   return (
     <Suspense
       fallback={
-        <section aria-label="Comments" className="border-t border-line pt-6">
+        <section aria-label="Comments">
           <p className="flex items-center gap-2 text-sm text-muted" role="status">
             <SpinnerIcon /> Loading comments…
           </p>

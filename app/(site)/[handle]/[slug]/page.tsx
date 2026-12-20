@@ -3,10 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CodePost } from "@/components/codePost/CodePost";
 import { Comments } from "@/components/comments/Comments";
+import { LikeButton } from "@/components/LikeButton";
 import { NextLesson } from "@/components/NextLesson";
 import { MoreFromWriter, WriterCard } from "@/components/PostEnd";
 import { categoryColours } from "@/lib/categoryColors";
-import { getPostPage, getRecentPosts, listPostParams, parseHandle, type PostPage as PostData } from "@/lib/posts";
+import { getLikeCount, getPostPage, getRecentPosts, listPostParams, parseHandle, type PostPage as PostData } from "@/lib/posts";
 import { postViewCounts } from "@/lib/server/trafficStore";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { shownViews } from "@/lib/text";
@@ -87,7 +88,7 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
   if (!page) notFound();
   const { writer, post, content, next, more } = page;
   // The same category colours as the home page, and the cards' view counts (both cached)
-  const [recent, counts] = await Promise.all([getRecentPosts(50), postViewCounts()]);
+  const [recent, counts, likes] = await Promise.all([getRecentPosts(50), postViewCounts(), getLikeCount(post.id)]);
   const colours = categoryColours(recent.map((story) => story.post));
   const views = shownViews(counts, more.map((card) => card.id));
 
@@ -114,9 +115,10 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
       </article>
 
       <div className="mx-auto max-w-3xl px-4 pb-16">
-        {/* Comments first, while the post is fresh. Small top margin: the writer's design already
-            ends with its own bottom padding. */}
-        <div className="mt-2">
+        {/* Like and comments first, while the post is fresh. Small top margin: the writer's design
+            already ends with its own bottom padding. */}
+        <div className="mt-2 flex flex-col gap-4 border-t border-line pt-6">
+          <LikeButton postId={post.id} initialLikes={likes} />
           <Comments postId={post.id} postOwnerUid={writer.uid} closed={post.commentsClosed} />
         </div>
         <div className="mt-10">

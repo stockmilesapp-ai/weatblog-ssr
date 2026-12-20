@@ -311,6 +311,46 @@ await refuse("another writer deletes the block", commit(as.other, [del(`blocks/$
 await allow("the owner deletes a block's answers and then the block",
   commit(as.writer, [del(`blocks/${QUESTION}/responses/reader`), del(`blocks/${QUESTION}`)]));
 
+// ---------- likes ----------
+
+/** postStats likes += by, as the app does it (increment; makes the document on the first like) */
+const likeCount = (postId, by) => ({
+  update: { name: `${NAME}/postStats/${postId}`, fields: {} },
+  updateMask: { fieldPaths: [] },
+  updateTransforms: [{ fieldPath: "likes", increment: { integerValue: String(by) } }],
+});
+const like = (postId, uid) => create(`posts/${postId}/likes/${uid}`, {}, ["createdAt"]);
+
+await refuse("a signed-out visitor likes a post", commit(as.none, [like(PUB, "nobody"), likeCount(PUB, 1)]));
+await refuse("a reader likes without raising the total", commit(as.anon, [like(PUB, "anonReader")]));
+await refuse("a reader likes and raises the total by two", commit(as.anon, [like(PUB, "anonReader"), likeCount(PUB, 2)]));
+await refuse("a reader likes as someone else", commit(as.anon, [like(PUB, "reader"), likeCount(PUB, 1)]));
+await refuse("a like with extra fields",
+  commit(as.anon, [create(`posts/${PUB}/likes/anonReader`, { name: "Me" }, ["createdAt"]), likeCount(PUB, 1)]));
+await refuse("a reader likes a draft", commit(as.reader, [like(DRAFT, "reader"), likeCount(DRAFT, 1)]));
+await refuse("a blocked account likes a post", commit(as.blocked, [like(PUB, "blockedUser"), likeCount(PUB, 1)]));
+await refuse("a reader starts the total at 5",
+  commit(as.anon, [like(PUB, "anonReader"), set(`postStats/${PUB}`, { likes: 5 })]));
+await allow("an anonymous reader likes a post (the first like makes the total)",
+  commit(as.anon, [like(PUB, "anonReader"), likeCount(PUB, 1)]));
+await refuse("the same reader likes again",
+  commit(as.anon, [set(`posts/${PUB}/likes/anonReader`, {}, ["createdAt"]), likeCount(PUB, 1)]));
+await allow("a Google reader likes the post too", commit(as.reader, [like(PUB, "reader"), likeCount(PUB, 1)]));
+await refuse("a reader raises the total without a like", commit(as.anon2, [likeCount(PUB, 1)]));
+await refuse("a reader sets the total", commit(as.reader, [patch(`postStats/${PUB}`, { likes: 99 })]));
+await refuse("a reader adds another field to the total", commit(as.reader, [patch(`postStats/${PUB}`, { views: 9 })]));
+await allow("a signed-out visitor reads the total", read(as.none, `postStats/${PUB}`));
+await allow("a reader reads their own like", read(as.reader, `posts/${PUB}/likes/reader`));
+await refuse("a reader reads someone else's like", read(as.reader2, `posts/${PUB}/likes/reader`));
+await refuse("a signed-out visitor reads a like", read(as.none, `posts/${PUB}/likes/reader`));
+await refuse("a reader takes back someone else's like", commit(as.reader2, [del(`posts/${PUB}/likes/reader`), likeCount(PUB, -1)]));
+await refuse("a reader takes back a like without lowering the total", commit(as.anon, [del(`posts/${PUB}/likes/anonReader`)]));
+await allow("a reader takes back their like", commit(as.anon, [del(`posts/${PUB}/likes/anonReader`), likeCount(PUB, -1)]));
+await refuse("a reader lowers the total without taking back a like", commit(as.anon, [likeCount(PUB, -1)]));
+await allow("after taking it back, the reader can like again", commit(as.anon, [like(PUB, "anonReader"), likeCount(PUB, 1)]));
+await refuse("a reader deletes the total", commit(as.reader, [del(`postStats/${PUB}`)]));
+await refuse("the writer sets their own post's total", commit(as.writer, [set(`postStats/${PUB}`, { likes: 50 })]));
+
 // ---------- traffic ----------
 
 await commit(OWNER, [set("traffic/total", { views: 5 }), set("traffic/days/d/2026-12-20", { views: 2 })]);

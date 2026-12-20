@@ -206,3 +206,15 @@ export async function getWriterPage(handle: string): Promise<WriterPage | null> 
   if (!writer) return null;
   return { writer, posts: (await getWriterPosts(writer)).map(toCard) };
 }
+
+/** A post's like total (postStats/{postId}), for its page; 0 when nobody has liked it yet. */
+export async function getLikeCount(postId: string): Promise<number> {
+  "use cache";
+  cacheLife(POST_LIFE);
+  try {
+    const likes = (await getDocument(`postStats/${postId}`))?.data.likes;
+    return typeof likes === "number" && likes > 0 ? likes : 0;
+  } catch {
+    return 0;
+  }
+}

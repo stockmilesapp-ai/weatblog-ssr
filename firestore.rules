@@ -381,6 +381,36 @@ service cloud.firestore {
           && (resource == null || get(postPath(postId)).data.ownerUid == request.auth.uid);
       }
 
+      // ---------- likes: posts/{postId}/likes/{uid} ----------
+      // { createdAt }: one like per person (Google or anonymous). The total is in
+      // postStats/{postId} and moves by one in the same batch. Only the reader sees their own like.
+      match /likes/{uid} {
+
+        function statsPath() {
+          return /databases/$(database)/documents/postStats/$(postId);
+        }
+
+        function likesBefore() {
+          return exists(statsPath()) ? get(statsPath()).data.likes : 0;
+        }
+
+        allow read: if isSelf(uid);
+
+        // On a published post, not a blocked account (anonymous readers have no users doc)
+        allow create: if isSelf(uid)
+          && get(postPath(postId)).data.status == 'published'
+          && (!exists(userPath(uid)) || get(userPath(uid)).data.status != 'blocked')
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.createdAt == request.time
+          && getAfter(statsPath()).data.likes == likesBefore() + 1;
+
+        allow update: if false;
+
+        // Taking a like back lowers the total by one with it
+        allow delete: if isSelf(uid)
+          && getAfter(statsPath()).data.likes == get(statsPath()).data.likes - 1;
+      }
+
       // ---------- comments: posts/{postId}/comments/main ----------
       // { items: { <id>: { uid, name, photo, handle, html, at } }, lastId, updatedAt }
       // One document per post, at most 50 comments. lastId names the one comment this write
@@ -640,6 +670,31 @@ service cloud.firestore {
         allow delete: if isSelf(uid)
           || (signedIn() && get(blockPath()).data.ownerUid == request.auth.uid);
       }
+    }
+
+    // ---------- postStats/{postId}: { likes } ----------
+    // Public totals for a post's page and cards. A reader moves likes by exactly one, in the same
+    // batch as adding or removing their own like (posts/{postId}/likes/{uid}), so nobody can set
+    // a number. Made by the first like.
+    match /postStats/{postId} {
+
+      function myLike() {
+        return /databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid);
+      }
+
+      allow read: if true;
+
+      allow create: if signedIn() && isPostId(postId)
+        && request.resource.data.keys().hasOnly(['likes'])
+        && request.resource.data.likes == 1
+        && !exists(myLike()) && existsAfter(myLike());
+
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+        && ((request.resource.data.likes == resource.data.likes + 1 && !exists(myLike()) && existsAfter(myLike()))
+          || (request.resource.data.likes == resource.data.likes - 1 && exists(myLike()) && !existsAfter(myLike())));
+
+      allow delete: if false;
     }
 
     // ---------- traffic (daily visit totals) ----------
