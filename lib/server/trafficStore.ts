@@ -1,5 +1,6 @@
 // The one place that writes visit counts. Server only: it holds the service account key, and the
 // Firestore rules refuse every browser write to traffic/, so only this code can change the counts.
+import { cacheLife } from "next/cache";
 import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
 import { FieldValue, getFirestore, type Firestore } from "firebase-admin/firestore";
 import { firebaseConfig, USE_EMULATOR } from "@/lib/firebaseConfig";
@@ -65,4 +66,26 @@ export async function addCounts(counts: Increments, at = new Date()) {
   batch.set(db.doc("traffic/total"), data, { merge: true });
   await batch.commit();
   return true;
+}
+
+/**
+ * Published post ids from most to least viewed (all time), for the home page's "Most viewed"
+ * order. Only the order leaves the server, never the numbers: readers can't see the totals.
+ * Without a key (local `next dev`) or on any error: [], and "Most viewed" falls back to newest.
+ */
+export async function postViewOrder(): Promise<string[]> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  try {
+    const db = store();
+    if (!db) return [];
+    const views = (await db.doc("traffic/total").get()).get("postViews") as Record<string, unknown> | undefined;
+    return Object.entries(views ?? {})
+      .flatMap(([id, n]) => (typeof n === "number" && n > 0 ? [[id, n] as const] : []))
+      .sort((a, b) => b[1] - a[1])
+      .map(([id]) => id);
+  } catch (error) {
+    console.error("Reading the view order failed", error);
+    return [];
+  }
 }

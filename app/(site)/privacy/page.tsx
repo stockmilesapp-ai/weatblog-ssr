@@ -25,6 +25,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
       "To see how the blog is doing, we count visits as daily totals only: how many page opens, how many people came that day and whether they had been before, how many read a story to the end, and how many came from where (for example \u201cIndia: 14\u201d or \u201cInstagram: 9\u201d).",
       "With each visit we count the country, region and city that your internet address points to, which website or tagged link brought you, your type of device (phone, tablet or computer) and your browser's name. Each one only adds to a total. Your IP address and your browser's full details are not kept.",
       "We don't use cookies for this, we don't give you an id, and we can't follow anyone from one visit to the next. Only the owner of WeAtBlog sees the totals.",
+      "The home page uses the totals to put stories in \u201cMost viewed\u201d order. Only that order is shown, never the numbers.",
       "Visits from a browser where a writer has used the studio are not counted.",
     ],
   },

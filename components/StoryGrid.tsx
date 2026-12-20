@@ -29,17 +29,36 @@ const CLAMP: Record<Size, string> = {
   standard: "line-clamp-3",
 };
 
-export function StoryGrid({ stories, colours }: { stories: RecentPost[]; colours: CategoryColours }) {
+export function StoryGrid({
+  stories,
+  colours,
+  heading = "h3",
+}: {
+  stories: RecentPost[];
+  colours: CategoryColours;
+  /** The card titles' level: h4 when the grid sits under a category heading */
+  heading?: "h3" | "h4";
+}) {
   return (
     <ul className="mt-5 grid grid-flow-dense auto-rows-[minmax(12.5rem,auto)] grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {stories.map((story, i) => (
-        <StoryTile key={story.post.id} story={story} size={sizeAt(i)} colour={colourOf(colours, story.post.category)} />
+        <StoryTile key={story.post.id} story={story} size={sizeAt(i)} colour={colourOf(colours, story.post.category)} heading={heading} />
       ))}
     </ul>
   );
 }
 
-function StoryTile({ story: { writer, post }, size, colour }: { story: RecentPost; size: Size; colour: string }) {
+function StoryTile({
+  story: { writer, post },
+  size,
+  colour,
+  heading: Heading,
+}: {
+  story: RecentPost;
+  size: Size;
+  colour: string;
+  heading: "h3" | "h4";
+}) {
   const feature = size === "feature";
   const label = categoryLabel(post.category);
   const excerptTelugu = isTelugu(post.excerpt);
@@ -70,7 +89,7 @@ function StoryTile({ story: { writer, post }, size, colour }: { story: RecentPos
         {writer.name}
       </Link>
 
-      <h3
+      <Heading
         lang={post.telugu ? "te" : undefined}
         className={`mt-3 font-semibold text-balance text-soil ${feature ? "text-2xl sm:text-3xl" : "text-lg"} ${post.telugu ? "leading-normal" : "leading-snug"}`}
       >
@@ -81,7 +100,7 @@ function StoryTile({ story: { writer, post }, size, colour }: { story: RecentPos
         >
           {post.title}
         </Link>
-      </h3>
+      </Heading>
 
       {post.excerpt && (
         <p
