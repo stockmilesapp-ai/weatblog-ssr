@@ -9,6 +9,10 @@ colors:
   ink: "#1f1a14"
   muted: "#6b5b4a"
   line: "#e6dccb"
+  category-1: "#3f7d3a"
+  category-2: "#3b6fb0"
+  category-3: "#a35a1a"
+  category-4: "#7a52b3"
 typography:
   logo:
     fontFamily: "Pacifico, cursive"
@@ -48,6 +52,8 @@ typography:
     lineHeight: 1.33
 rounded:
   sm: "4px"
+  lg: "8px"
+  xl: "12px"
   full: "9999px"
 spacing:
   gutter: "16px"
@@ -65,6 +71,18 @@ components:
   story-card:
     backgroundColor: "{colors.paper}"
     rounded: "{rounded.sm}"
+  story-tile:
+    backgroundColor: "#ffffff"
+    rounded: "{rounded.xl}"
+    padding: "20px (24px from 640px)"
+  category-pill:
+    backgroundColor: "#ffffff"
+    rounded: "{rounded.full}"
+    typography: "{typography.label}"
+  home-control:
+    backgroundColor: "#ffffff"
+    rounded: "{rounded.lg}"
+    height: "40px"
   avatar:
     rounded: "{rounded.full}"
   site-header:
@@ -79,15 +97,18 @@ components:
 
 A well-made notebook kept by someone learning in public: plain paper, brown ink for headings, a green pencil for the things you can follow. Nothing on the page is there to impress. It is there so a farmer on a low-cost Android phone, or a developer on a laptop, can read one long lesson to the end and find the next one.
 
-The app owns only the frame. Code posts bring their own design and render untouched in a shadow root, edge to edge; the frame around them (header, back link, story card, writer card, story lists, comments, footer) stays quiet so the writer's page leads. Depth comes from rules and a slightly deeper paper tone, never from shadows. The one decorative voice is the Pacifico logo.
+The app owns only the frame. Code posts bring their own design and render untouched in a shadow root, edge to edge; the frame around them (header, back link, story card, writer card, story lists, comments, footer) stays quiet so the writer's page leads. Depth comes from rules and a slightly deeper paper tone. The one decorative voice is the Pacifico logo.
+
+**The home page is the exception.** It is the one browsing page, so it shows stories as a grid of white cards in mixed sizes, like a magazine page without photos, with a category filter and a sort order above them. Each category has its own colour. Everywhere else stays flat and ruled.
 
 Rejected on purpose: startup gloss (gradients, glossy cards, glass), dark mode, web fonts beyond the logo, and eyebrow labels over headings.
 
 **Key Characteristics:**
-- Flat cream ground, one column, at most 48rem wide.
+- Flat cream ground. Reading pages are one column, at most 48rem wide; the home page grid is up to 72rem.
 - Soil for headings and rules, leaf for anything you can tap.
 - One system sans for English and Telugu, with more line height for Telugu.
-- Hairline rules and a paper tone instead of cards and shadows.
+- Hairline rules and a paper tone instead of cards and shadows, except the home page's story cards.
+- Four category colours, always written next to the category's name.
 - No ads. The only promo is the writer's own story, in the paper tone.
 
 ## Colors
@@ -104,21 +125,30 @@ Earth tones from the field: cream paper, soil brown, leaf green, and a warm near
 - **Paper** (#f3ecdf): a step deeper than cream, only for the Story card, the one promo space.
 - **Ink** (#1f1a14): body text; excerpts use ink at 80%.
 - **Muted** (#6b5b4a): dates, reading time, handles, labels. Passes AA on cream.
-- **Line** (#e6dccb): hairline dividers between rows, the header and footer edges, frame borders.
+- **Line** (#e6dccb): hairline dividers between rows, the header and footer edges, frame borders, the ring around story cards and home controls.
+- **White** (#ffffff): story cards, category pills and the home page controls, so they sit just above the cream.
+
+### Category colours
+Identity colours for categories, used for the pill's text and dot, the dot in the filter, the feature card's 7% tint and its faint background word. Checked with the dataviz palette validator on white: lightness, chroma, colour-blind separation and 3:1 contrast all pass, and as pill text each passes 4.5:1 (4.99 to 5.70).
+- **Category 1, leaf** (#3f7d3a), **Category 2, blue** (#3b6fb0), **Category 3, clay** (#a35a1a), **Category 4, violet** (#7a52b3), in this fixed order.
+- A category gets the next colour by when it was first used (its oldest post), so a new category never repaints the existing ones, and filtering or sorting never changes a colour (`lib/categoryColors.ts`).
+- A fifth category, and posts without one ("Other"), use **muted** (#6b5b4a). Never generate a new hue.
 
 ### Named Rules
-**The Leaf Means Tap Rule.** Leaf is reserved for interactive text. A leaf word that does nothing is a bug.
+**The Leaf Means Tap Rule.** Leaf is reserved for interactive text. A leaf word that does nothing is a bug. The one exception is category colour 1: inside a category pill or dot, leaf names a category, and the pill always carries its name.
+
+**The Name Beside The Colour Rule.** A category colour never appears alone: the pill, the filter and the group headings always write the category's name next to its colour.
 
 **The No Gloss Rule.** No gradients, glows or glass anywhere in the frame. If something needs separating, use a line or the paper tone.
 
 ## Typography
-**Body and headings:** the system sans stack with Noto Sans Telugu in it, so English and Telugu share one voice and cost no download. **Logo:** Pacifico, self-hosted, used only for the "WeAt Blog" wordmark in the header and footer.
+**Body and headings:** the system sans stack with Noto Sans Telugu in it, so English and Telugu share one voice and cost no download. **Logo:** Pacifico, self-hosted, used for the "WeAt Blog" wordmark in the header and footer, and for the faint category word on the home page's feature card (from tablet width up).
 
 ### Hierarchy
 - **Display** (700, 30px, 1.25, tracking -0.025em, balanced): one per page: "From Code to Crops" on home, the writer's name on their page.
 - **Headline** (700, 20px): section headings such as "All stories" and "More from {writer}".
-- **Title** (600, 18px, 1.375; 1.5 when the title is Telugu): story titles in lists and the Next lesson link.
-- **Body** (400, 16px, 1.625): intro lines (18px on home) and excerpts, clamped to two lines in lists.
+- **Title** (600, 18px, 1.375; 1.5 when the title is Telugu): story titles in lists and the Next lesson link. On home cards the title is soil, not leaf, because the whole card is the link; the feature card's title is 24px (30px from tablet width).
+- **Body** (400, 16px, 1.625): intro lines (18px on home) and excerpts, clamped to two lines in lists. On home cards the clamp depends on the card's size; Telugu excerpts there get line height 2.
 - **Meta** (400, 14px, muted): date · minutes, handles, "Written by".
 - **Label** (400, 12px, muted): the "Next lesson" marker.
 
@@ -126,16 +156,22 @@ Earth tones from the field: cream paper, soil brown, leaf green, and a warm near
 
 ## Layout
 - One centred column, max width 48rem (768px), with a 16px gutter. Designed first for a 375px phone.
+- The home page, header and footer are up to 72rem (1152px) wide, so the logo lines up with the card grid. Reading pages keep their 48rem column inside them.
+- The home grid: 1 column on phones, 2 from 640px, 3 from 1024px, with 16px gaps and rows at least 200px tall, packed densely so gaps only appear in the last row.
 - Page rhythm: 40px above the page header, 32px below it to its rule, 40px between sections, 64px at the bottom before the footer.
 - Story rows have 20px above and below, separated by hairline rules. Lists hold stories only, with no banners.
 - A post page has no site title header: the back link, then the writer's own design full width, then the frame continues in the column.
 - The header is sticky and 56px tall, so a post's "#section" links can leave room for it.
 
 ## Elevation & Depth
-Flat by rule. There are no `box-shadow` values in the frame. Separation comes from hairline rules (line), a stronger soil-tinted rule under page headers, and the paper tone for the Story card.
+Flat by rule, with two exceptions on the home page. Separation comes from hairline rules (line), a stronger soil-tinted rule under page headers, and the paper tone for the Story card.
+- **Story cards** rest flat with a hairline ring and lift on hover with one soft, offset shadow (`0 8px 24px -12px`, ink at 25%), eased out over 200ms.
+- **The category dropdown panel** floats above the cards with a soft shadow (`0 12px 32px -12px`, ink at 30%).
+No other shadows anywhere.
 
 ## Shapes
 - Square-cornered by default. The Story card uses a gently rounded 4px corner.
+- Home story cards and the dropdown panel use 12px corners; the home controls use 8px; category pills are full pills.
 - Avatars are full circles with a hairline ring.
 - Comment controls (outside this document's scope) use pill-rounded buttons.
 
@@ -145,7 +181,24 @@ Flat by rule. There are no `box-shadow` values in the frame. Separation comes fr
 Quiet and always there. Cream, sticky, 56px, a hairline bottom rule, the Pacifico logo in soil linking home, and a small leaf "Story" link on the right.
 
 ### Story row (`StoryItem`)
-The unit of every list. Optional byline (24px avatar and the writer's name, linking to their page) on lists with several writers; the title in leaf; a two-line excerpt in ink at 80%; then date · minutes in muted. One-line titles get 2px of padding so they stay at least 24px tall to tap.
+The unit of the writer page and "More from {writer}". Optional byline (24px avatar and the writer's name, linking to their page) on lists with several writers; the title in leaf; a two-line excerpt in ink at 80%; then the category pill and date · minutes in muted. One-line titles get 2px of padding so they stay at least 24px tall to tap. Here the pill is always leaf (not the category's own colour).
+
+### Category pill
+A small white pill with a 1px ring, 12px semibold text, and "Category:" for screen readers only. In story rows: leaf text with a leaf ring at 30%. On home cards: the category's colour for the text and a 6px dot, with a ring of that colour at 35%. A post without a category says "Other".
+
+### Story grid (`StoryGrid`, home page)
+Stories as white cards in four sizes, set by a card's place in the list, never by its content, so the layout stays stable while filtering:
+- **Feature** (the first story; 2 columns × 2 rows): a 32px avatar, the large title, up to 6 lines of excerpt, the card tinted 7% with its category colour, and the category's name in Pacifico, faint (13% opacity), bottom right, sized to the card. The faint word is hidden on phones.
+- Then a repeating pattern of **Standard** (1 × 1, 3 lines of excerpt), **Wide** (2 × 1, 2 lines) and **Tall** (1 × 2, up to 9 lines): standard, standard, wide, standard, tall, standard, standard, wide.
+- On phones every card is full width; only the text length differs.
+- Every card: 20px padding (24px from 640px), then the writer (its own link, above the card link), the title in soil as the card's one link, stretched over the whole card, the excerpt in ink at 80%, then the category pill and date · minutes pinned to the bottom. Keyboard focus outlines the whole card in leaf.
+- Under "Category A–Z" each category gets its own heading (a colour dot and the name in soil) and its own grid, starting with a feature card; card titles step down to h4.
+
+### Home controls (`StoryBrowser`, `CategorySelect`)
+One row between "All stories" and the grid: the story count on the left ("3 stories", or "Showing 2 of 3 stories", announced politely), and on the right two 40px white controls with a line ring that turns leaf on hover.
+- **Category:** a button reading "Category: All categories", or the chosen names ("Farming, Devotional"), or "3 categories". It opens a panel of checkboxes, each with the category's dot, name and story count, and "Show all" and a leaf "Done" button. Escape, a click outside, or tabbing out closes it; Escape returns focus to the button.
+- **Sort:** a native select named "Sort stories": Newest (default), Oldest, Category A–Z ("Other" last) and Most viewed. Most viewed uses the order of all-time views only; no numbers are ever shown.
+- Both choices live in the address (`/?category=farming,devotional&sort=views`), so a view can be shared and Back works. The server-built first view is all stories, newest first, with the same controls.
 
 ### Story card (`StoryCard`)
 The one promo on the site, in place of an ad, after each post and before the writer card. A paper-toned panel with a hairline border and 4px corners: "The WeAtBlog Story" in soil, "From writing code to growing crops.", the New York City to Andhra Pradesh route as a dashed line with a drawn plane, and a leaf "Read the story →". The whole card is one link, to `/story`.
@@ -166,7 +219,7 @@ A 64px avatar beside the writer's name in display type, with "@handle · N stori
 A full-width hairline rule, then the Pacifico wordmark with "From Code to Crops", and "All stories", "Story" and "Privacy" links. Links only to pages that exist.
 
 ### Focus and selection
-Keyboard focus is a 2px leaf outline with a 2px offset on every focusable element. Selected text is tinted leaf at 22% with ink text.
+Keyboard focus is a 2px leaf outline with a 2px offset on every focusable element; on home cards it is drawn around the whole card. Selected text is tinted leaf at 22% with ink text.
 
 ## Do's and Don'ts
 
@@ -175,11 +228,14 @@ Keyboard focus is a 2px leaf outline with a 2px offset on every focusable elemen
 - **Do** separate rows with line (#e6dccb) hairlines and page headers with soil at 20%.
 - **Do** give Telugu titles line height 1.5.
 - **Do** keep tap targets at least 24px tall.
-- **Do** keep promotion to the one Story card after a post; never between stories or inside a post.
+- **Do** keep promotion to the one Story card after a post; never between stories or inside a post, and never inside the home grid.
+- **Do** write a category's name next to its colour, and give a new category the next colour in the fixed order.
 - **Do** keep the frame out of code posts: their markup and CSS render untouched in their shadow root.
 
 ### Don't:
-- **Don't** add shadows, gradients, glass or cards to the frame.
+- **Don't** add shadows, gradients, glass or cards to the frame. The home page's story cards and dropdown are the only cards and shadows; don't spread them to reading pages.
+- **Don't** add a fifth category hue, or a coloured bar down one side of a card.
+- **Don't** show view counts to readers.
 - **Don't** load any web font other than the Pacifico logo.
 - **Don't** put an eyebrow label above a heading.
 - **Don't** add a dark mode or theme switcher.
