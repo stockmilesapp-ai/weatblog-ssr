@@ -6,7 +6,7 @@ import Link from "next/link";
 export function SiteFooter() {
   return (
     <footer className="border-t border-line">
-      <div className="mx-auto flex max-w-3xl flex-wrap items-baseline justify-between gap-x-6 gap-y-2 px-4 py-8 text-sm text-muted">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-baseline justify-between gap-x-6 gap-y-2 px-4 py-8 text-sm text-muted">
         <p>
           <Link href="/" className="font-logo text-base tracking-[1px] text-soil no-underline" aria-label="WeAtBlog home">
             WeAt Blog

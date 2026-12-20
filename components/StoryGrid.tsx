@@ -1,0 +1,107 @@
+import type { CSSProperties } from "react";
+import Link from "next/link";
+import { Avatar } from "@/components/comments/Avatar";
+import { colourOf, type CategoryColours } from "@/lib/categoryColors";
+import type { RecentPost } from "@/lib/posts";
+import { categoryLabel, formatDate, isTelugu } from "@/lib/text";
+
+/**
+ * Stories as a grid of cards in four sizes, like a magazine page. The first story is the feature;
+ * the rest follow a fixed pattern, so a card's size depends only on its place in the list and the
+ * grid packs them without holes except in the last row. One column on phones, where every card
+ * is the same width and only the text length differs.
+ */
+type Size = "feature" | "wide" | "tall" | "standard";
+const PATTERN: Size[] = ["standard", "standard", "wide", "standard", "tall", "standard", "standard", "wide"];
+export const sizeAt = (index: number): Size => (index === 0 ? "feature" : PATTERN[(index - 1) % PATTERN.length]);
+
+const SPAN: Record<Size, string> = {
+  feature: "sm:col-span-2 sm:row-span-2",
+  wide: "sm:col-span-2",
+  tall: "sm:row-span-2",
+  standard: "",
+};
+// Excerpt lines per size: tall cards are for reading more of the opening
+const CLAMP: Record<Size, string> = {
+  feature: "line-clamp-4 sm:line-clamp-6 text-lg",
+  wide: "line-clamp-3 sm:line-clamp-2",
+  tall: "line-clamp-4 sm:line-clamp-9",
+  standard: "line-clamp-3",
+};
+
+export function StoryGrid({ stories, colours }: { stories: RecentPost[]; colours: CategoryColours }) {
+  return (
+    <ul className="mt-5 grid grid-flow-dense auto-rows-[minmax(12.5rem,auto)] grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {stories.map((story, i) => (
+        <StoryTile key={story.post.id} story={story} size={sizeAt(i)} colour={colourOf(colours, story.post.category)} />
+      ))}
+    </ul>
+  );
+}
+
+function StoryTile({ story: { writer, post }, size, colour }: { story: RecentPost; size: Size; colour: string }) {
+  const feature = size === "feature";
+  const label = categoryLabel(post.category);
+  const excerptTelugu = isTelugu(post.excerpt);
+
+  return (
+    <li
+      // --cat: this category's colour, for the pill, the feature tint and the background word
+      style={{ "--cat": colour } as CSSProperties}
+      className={`group @container relative isolate flex flex-col overflow-hidden rounded-xl p-5 ring-1 ring-line transition-shadow duration-200 ease-out hover:shadow-[0_8px_24px_-12px_rgb(31_26_20/0.25)] has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-leaf sm:p-6 ${feature ? "bg-[color-mix(in_srgb,var(--cat)_7%,white)]" : "bg-white"} ${SPAN[size]}`}
+    >
+      {feature && (
+        // The category written large as the feature's picture; decoration only
+        <span
+          aria-hidden="true"
+          // Sized to the card (cqw), so even a long name fits; above the date line, never under it
+          className="pointer-events-none absolute right-5 bottom-14 -z-10 hidden font-[family-name:var(--font-pacifico)] text-[13cqw] leading-none whitespace-nowrap text-(--cat) opacity-[0.13] select-none sm:block"
+        >
+          {label}
+        </span>
+      )}
+
+      <Link
+        href={`/@${writer.handle}`}
+        // Above the card's stretched link, so the writer stays its own link
+        className="relative z-10 flex w-fit items-center gap-2 text-sm font-medium text-ink underline-offset-4 hover:underline"
+      >
+        <Avatar name={writer.name} photo={writer.photo} size={feature ? "size-8" : "size-6"} />
+        {writer.name}
+      </Link>
+
+      <h3
+        lang={post.telugu ? "te" : undefined}
+        className={`mt-3 font-semibold text-balance text-soil ${feature ? "text-2xl sm:text-3xl" : "text-lg"} ${post.telugu ? "leading-normal" : "leading-snug"}`}
+      >
+        <Link
+          href={`/@${writer.handle}/${post.slug}`}
+          // The whole card opens the story; the focus ring is drawn on the card (has-[a:focus-visible])
+          className="underline-offset-4 after:absolute after:inset-0 group-hover:underline focus-visible:outline-none"
+        >
+          {post.title}
+        </Link>
+      </h3>
+
+      {post.excerpt && (
+        <p
+          lang={excerptTelugu ? "te" : undefined}
+          className={`mt-2 text-ink/80 ${excerptTelugu ? "leading-loose" : "leading-relaxed"} ${CLAMP[size]}`}
+        >
+          {post.excerpt}
+        </p>
+      )}
+
+      <p className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-4 text-sm text-muted">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-(--cat) ring-1 ring-[color-mix(in_srgb,var(--cat)_35%,white)]">
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-(--cat)" />
+          <span className="sr-only">Category: </span>
+          {label}
+        </span>
+        <span>
+          {formatDate(post.publishedAt)} · {post.minutes} min read
+        </span>
+      </p>
+    </li>
+  );
+}

@@ -8,7 +8,7 @@ import Link from "next/link";
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-cream">
-      <div className="mx-auto flex h-14 max-w-3xl items-center gap-4 px-4">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
         <Link
           href="/"
           className="font-logo text-xl tracking-[1px] text-soil no-underline"

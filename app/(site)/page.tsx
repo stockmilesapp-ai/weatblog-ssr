@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { StoryItem } from "@/components/StoryItem";
+import { StoryGrid } from "@/components/StoryGrid";
+import { categoryColours } from "@/lib/categoryColors";
 import { getRecentPosts } from "@/lib/posts";
 
 // Title, description and share preview come from the root layout
@@ -8,12 +9,13 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 // Navigations here may wait for the data: its cache is too short for an instant shell.
 export const instant = false;
 
-// Minimal home page for v1: the newest stories from all writers. The designed home page comes later.
+// The newest stories from all writers, as a grid of cards in mixed sizes (components/StoryGrid).
 export default async function HomePage() {
-  const stories = await getRecentPosts(20);
+  const stories = await getRecentPosts(50);
+  const colours = categoryColours(stories.map(({ post }) => post));
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-10 pb-16">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-10 pb-16">
       <header className="border-b border-soil/20 pb-8">
         <h1 className="text-3xl font-bold leading-tight tracking-tight text-balance text-soil">From Code to Crops</h1>
         <p className="mt-3 max-w-prose text-lg leading-relaxed text-ink/80">
@@ -28,11 +30,7 @@ export default async function HomePage() {
         {stories.length === 0 ? (
           <p className="mt-3 text-muted">No published stories yet.</p>
         ) : (
-          <ul className="mt-2 divide-y divide-line">
-            {stories.map(({ writer, post }) => (
-              <StoryItem key={post.id} post={post} writer={writer} showWriter />
-            ))}
-          </ul>
+          <StoryGrid stories={stories} colours={colours} />
         )}
       </section>
     </main>
