@@ -64,17 +64,18 @@ export function CategorySelect({
     onChange(selected.includes(key) ? selected.filter((k) => k !== key) : [...selected, key]);
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className="relative min-w-0">
       <button
         ref={button}
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-10 max-w-full items-center gap-2 rounded-lg bg-white px-3.5 text-sm font-semibold text-soil ring-1 ring-line transition-colors hover:ring-leaf focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf"
+        className="flex h-10 w-full items-center gap-2 rounded-lg bg-white px-3.5 text-sm font-semibold text-soil ring-1 ring-line transition-colors hover:ring-leaf focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf"
       >
-        <span className="text-muted">Category:</span>
-        <span className="truncate">{summary}</span>
+        {/* "Category:" is shown from tablet width; screen readers always hear it */}
+        <span className="sr-only text-muted sm:not-sr-only">Category:</span>
+        <span className="min-w-0 flex-1 truncate text-left">{summary}</span>
         <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className={`size-4 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`}>
           <path fillRule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" />
         </svg>

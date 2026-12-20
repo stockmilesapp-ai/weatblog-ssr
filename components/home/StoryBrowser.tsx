@@ -127,8 +127,10 @@ export function StoryBrowser({ stories, colours, viewOrder }: Props) {
 }
 
 /**
- * The filter and sort controls with the count of stories shown. Without handlers (the page's
- * first, server-rendered view) they show the default state and wait for the browser.
+ * The "All stories" heading with the count beside it, then the filter and sort controls: one row
+ * on computers, and on phones the heading line above the two controls side by side. Without
+ * handlers (the page's first, server-rendered view) they show the default state and wait for the
+ * browser.
  */
 export function StoryControls({
   options,
@@ -148,19 +150,25 @@ export function StoryControls({
   onSort?: (next: Sort) => void;
 }) {
   return (
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-      <p className="text-sm text-muted" aria-live="polite">
-        {shown === total ? `${total} ${total === 1 ? "story" : "stories"}` : `Showing ${shown} of ${total} stories`}
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <div className="flex w-full items-baseline justify-between gap-3 sm:w-auto sm:justify-start">
+        <h2 id="all-stories" className="text-xl font-bold text-soil">
+          All stories
+        </h2>
+        <p className="text-sm text-muted" aria-live="polite">
+          {shown === total ? `${total} ${total === 1 ? "story" : "stories"}` : `Showing ${shown} of ${total}`}
+        </p>
+      </div>
+      <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
         <CategorySelect options={options} selected={selected} onChange={(next) => onCategories?.(next)} />
-        <label className="relative inline-flex h-10 items-center rounded-lg bg-white text-sm font-semibold text-soil ring-1 ring-line transition-colors hover:ring-leaf has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-leaf">
-          <span className="pointer-events-none pl-3.5 text-muted">Sort:</span>
+        <label className="relative flex h-10 min-w-0 items-center rounded-lg bg-white text-sm font-semibold text-soil ring-1 ring-line transition-colors hover:ring-leaf has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-leaf">
+          {/* "Sort:" is shown from tablet width; phones have room for the choice only */}
+          <span className="pointer-events-none hidden pl-3.5 text-muted sm:inline">Sort:</span>
           <select
             aria-label="Sort stories"
             value={sort}
             onChange={(e) => onSort?.(e.target.value as Sort)}
-            className="h-full cursor-pointer appearance-none bg-transparent pr-9 pl-1.5 font-semibold text-soil focus:outline-none"
+            className="h-full w-full min-w-0 cursor-pointer appearance-none truncate bg-transparent pr-9 pl-3.5 font-semibold text-soil focus:outline-none sm:w-auto sm:pl-1.5"
           >
             {SORTS.map((s) => (
               <option key={s.value} value={s.value}>

@@ -28,12 +28,15 @@ export default async function HomePage() {
       <h1 className="sr-only">WeAtBlog: From Code to Crops</h1>
 
       <section aria-labelledby="all-stories">
-        <h2 id="all-stories" className="text-xl font-bold text-soil">
-          All stories
-        </h2>
         {stories.length === 0 ? (
-          <p className="mt-3 text-muted">No published stories yet.</p>
+          <>
+            <h2 id="all-stories" className="text-xl font-bold text-soil">
+              All stories
+            </h2>
+            <p className="mt-3 text-muted">No published stories yet.</p>
+          </>
         ) : (
+          // The "All stories" heading is drawn by StoryControls, with the count beside it
           // First view, built on the server: all stories, newest first. The browser then applies
           // the filter and sort in the address (components/home/StoryBrowser).
           <Suspense
