@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { CodePost } from "@/components/codePost/CodePost";
 import { Comments } from "@/components/comments/Comments";
 import { LikeButton } from "@/components/LikeButton";
+import { ShareButtons } from "@/components/ShareButtons";
 import { NextLesson } from "@/components/NextLesson";
 import { MoreFromWriter, WriterCard } from "@/components/PostEnd";
 import { categoryColours } from "@/lib/categoryColors";
@@ -117,10 +118,13 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
       </article>
 
       <div className="mx-auto max-w-3xl px-4 pb-16">
-        {/* Like and comments first, while the post is fresh. Small top margin: the writer's design
-            already ends with its own bottom padding. */}
+        {/* Like, share and comments first, while the post is fresh. Small top margin: the
+            writer's design already ends with its own bottom padding. */}
         <div className="mt-2 flex flex-col gap-4 border-t border-line pt-6">
-          <LikeButton postId={post.id} initialLikes={likes} />
+          <div className="flex flex-wrap items-center gap-3">
+            <LikeButton postId={post.id} initialLikes={likes} />
+            <ShareButtons url={new URL(postPath(page), SITE_URL).href} title={post.title} />
+          </div>
           <Comments postId={post.id} postOwnerUid={writer.uid} closed={post.commentsClosed} />
         </div>
         <div className="mt-10">
