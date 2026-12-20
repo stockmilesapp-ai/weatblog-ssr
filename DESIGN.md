@@ -162,7 +162,7 @@ Identity colours for categories, used for the pill's text and dot, the dot in th
 
 ## Elevation & Depth
 Flat by rule, with two exceptions in story lists. Separation comes from hairline rules (line) and a stronger soil-tinted rule under page headers.
-- **Story cards** rest flat with a hairline ring and lift on hover with one soft, offset shadow (`0 8px 24px -12px`, ink at 25%), eased out over 200ms.
+- **Story cards** rest flat with a hairline ring and lift on hover with one soft, offset shadow (`0 8px 24px -12px`, ink at 25%), eased out over 200ms. The floating action bar on post pages wears the same shadow, as it floats over the post.
 - **The category dropdown panel** floats above the cards with a soft shadow (`0 12px 32px -12px`, ink at 30%).
 No other shadows anywhere.
 
@@ -198,6 +198,9 @@ Above the grid: "All stories" with the story count beside it ("3 stories", or "S
 
 ### Post ending
 After the writer's design, under one hairline rule, in this order: **Like** (a pill button like "Comments": a line heart, "Like" and the total; when liked, the heart fills and the pill turns leaf with a 10% leaf ground; `aria-pressed`, and the total is announced when it changes), then, on the same row, **WhatsApp** (opens WhatsApp with the title and the link, tagged `utm_source=whatsapp` so the visit totals can count it), **Share** (the phone's own share sheet, only where the browser has one) and **Copy link** (reads "Copied" for 2.5s), all pills like Like, wrapping onto the next line on small phones; then **Comments** (the "Comments" button, which loads them only when tapped; `#comments` links open them), then **Written by**, then **Next lesson** when there is one, then **More from {writer}**: up to 4 of the writer's other stories as story cards, all Standard size, 1 column on phones and 2 from 640px, without the writer line (the heading already names them), in the same category colours as the home page. There is no promo card after a post.
+
+### Floating action bar (`PostActionBar`)
+On post pages only: a white pill with a line ring and the card shadow (`0 8px 24px -12px`, ink at 25%), floating at the bottom centre, 16px above the bottom edge (or the iPhone home bar). Bottom centre and not a side rail, because posts use the full width and phones have no room at the side. Five 44px icon buttons in ink, leaf on hover: **Like** with the count (the same state as the Like button at the end; the heart fills leaf when liked), **Comments** (jumps to them and opens them), **WhatsApp**, **Share** (the share sheet; **Copy link** where the browser has none), a hairline divider, then **Back to top** (moves keyboard focus to the top as well). Each has a spoken name and a tooltip. Hidden for the first screen of the post and again once the full row at the end is in view, so the buttons never show twice; it slides up 16px and fades in over 200ms (instant with reduced motion), and can't be focused while hidden.
 
 ### Story page (`/story`)
 The platform's story in the same quiet frame: a display headline, the route line, Veera's intro and avatar link, then ruled lists ("Two tracks, one notebook", "Built from scratch") instead of card grids, "What's next", and a signature. True facts only.

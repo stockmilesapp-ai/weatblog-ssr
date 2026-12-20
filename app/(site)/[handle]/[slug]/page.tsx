@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { CodePost } from "@/components/codePost/CodePost";
 import { Comments } from "@/components/comments/Comments";
 import { LikeButton } from "@/components/LikeButton";
+import { PostActionBar } from "@/components/PostActionBar";
 import { ShareButtons } from "@/components/ShareButtons";
 import { NextLesson } from "@/components/NextLesson";
 import { MoreFromWriter, WriterCard } from "@/components/PostEnd";
@@ -92,6 +93,7 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
   // (all cached)
   const [recent, counts, likeCounts] = await Promise.all([getRecentPosts(50), postViewCounts(), getLikeCounts()]);
   const likes = likeCounts[post.id] ?? 0;
+  const shareUrl = new URL(postPath(page), SITE_URL).href;
   const colours = categoryColours(recent.map((story) => story.post));
   const stats = cardStats(counts, likeCounts, more.map((card) => card.id));
 
@@ -117,13 +119,16 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
         <div data-traffic-post={post.id} aria-hidden="true" />
       </article>
 
+      {/* Floats while the post is read; steps aside when the row above comments is in view */}
+      <PostActionBar postId={post.id} initialLikes={likes} url={shareUrl} title={post.title} endId="post-actions" />
+
       <div className="mx-auto max-w-3xl px-4 pb-16">
         {/* Like, share and comments first, while the post is fresh. Small top margin: the
             writer's design already ends with its own bottom padding. */}
         <div className="mt-2 flex flex-col gap-4 border-t border-line pt-6">
-          <div className="flex flex-wrap items-center gap-3">
+          <div id="post-actions" className="flex flex-wrap items-center gap-3">
             <LikeButton postId={post.id} initialLikes={likes} />
-            <ShareButtons url={new URL(postPath(page), SITE_URL).href} title={post.title} />
+            <ShareButtons url={shareUrl} title={post.title} />
           </div>
           <Comments postId={post.id} postOwnerUid={writer.uid} closed={post.commentsClosed} />
         </div>
