@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Avatar } from "@/components/comments/Avatar";
 import { GoogleG, SpinnerIcon } from "@/components/comments/icons";
 import { canUseStudio, requestWriterRole, signIn, signOut, useAuth } from "@/lib/client/auth";
+import { canSeeTraffic } from "@/lib/client/studioTraffic";
+import { NO_COUNT_KEY } from "@/lib/traffic";
 
 /**
  * The studio frame: its own quiet header, and the studio only for approved writers.
@@ -18,6 +20,16 @@ export function StudioGate({ children }: { children: ReactNode }) {
   // the page: Next keeps pages you left hidden in the document, so a hidden editor would still count.
   const wide = WIDE.test(usePathname());
   const writer = viewer !== null && canUseStudio(viewer);
+
+  // A writer's own visits to the blog shouldn't count as readers': mark this browser
+  useEffect(() => {
+    if (!writer) return;
+    try {
+      localStorage.setItem(NO_COUNT_KEY, "1");
+    } catch {
+      // private mode: their visits may count, which is harmless
+    }
+  }, [writer]);
 
   const content =
     status === "loading" ? (
@@ -73,7 +85,7 @@ export function StudioGate({ children }: { children: ReactNode }) {
         <main className="w-full flex-1">{content}</main>
       ) : (
         <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col md:flex-row md:gap-10 md:px-4">
-          {writer && <StudioNav />}
+          {writer && <StudioNav admin={canSeeTraffic(viewer.role)} />}
           <main className="min-w-0 flex-1 px-4 pt-8 pb-16 md:px-0 md:pt-10">{content}</main>
         </div>
       )}
@@ -90,13 +102,17 @@ const NAV = [
   { href: "/studio/comments", label: "Comments", exact: false },
 ] as const;
 
+/** Only for the site owner, who alone may read the visit counts */
+const TRAFFIC = { href: "/studio/traffic", label: "Traffic", exact: false } as const;
+
 /** A side menu on wide screens; on a phone, a row of tabs under the header. */
-function StudioNav() {
+function StudioNav({ admin }: { admin: boolean }) {
   const path = usePathname().replace(/\/$/, "") || "/";
+  const items = admin ? [...NAV, TRAFFIC] : NAV;
   return (
     <nav aria-label="Studio" className="border-b border-line md:w-44 md:shrink-0 md:border-b-0 md:pt-10">
       <ul className="flex gap-1 overflow-x-auto px-2 md:sticky md:top-24 md:flex-col md:gap-0.5 md:px-0">
-        {NAV.map((item) => {
+        {items.map((item) => {
           const current = item.exact ? path === item.href : path === item.href || path.startsWith(`${item.href}/`);
           return (
             <li key={item.href} className="shrink-0">

@@ -101,6 +101,8 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
         {/* @property does nothing inside a shadow root; registered on the page it reaches the post. */}
         {content.propertyCss && <style>{content.propertyCss}</style>}
         <CodePost key={post.id} markup={content.markup} script={content.script} blocks={page.blocks} />
+        {/* The end of the post, for counting reads (components/traffic/TrafficBeacon) */}
+        <div data-traffic-post={post.id} aria-hidden="true" />
       </article>
 
       <div className="mx-auto max-w-3xl px-4 pb-16">

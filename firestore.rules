@@ -641,5 +641,13 @@ service cloud.firestore {
           || (signedIn() && get(blockPath()).data.ownerUid == request.auth.uid);
       }
     }
+
+    // ---------- traffic (daily visit totals) ----------
+    // Written only by the site's server (/api/hit) with its own key, which skips these rules.
+    // No browser may write them; only the site owner reads them in the studio.
+    match /traffic/{path=**} {
+      allow read: if signedIn() && isPlatformAdmin();
+      allow write: if false;
+    }
   }
 }

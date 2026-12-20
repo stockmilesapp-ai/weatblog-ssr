@@ -13,7 +13,10 @@ import {
   type StudioComment,
   type StudioOverview,
 } from "@/lib/client/studioComments";
+import { canSeeTraffic, loadTraffic } from "@/lib/client/studioTraffic";
+import { addTotals, emptyTotals, type TrafficTotals } from "@/lib/traffic";
 import { isTelugu } from "@/lib/text";
+import { TrafficCard, type TrafficLoad } from "./traffic/TrafficCard";
 
 type Loaded = { uid: string; data: StudioOverview } | { uid: string; failed: true };
 
@@ -45,6 +48,27 @@ function Dashboard({ viewer }: { viewer: Viewer }) {
 
   const current = loaded?.uid === viewer.uid ? loaded : null;
 
+  // The site owner also sees visit counts: 30 days, for the card and the posts table
+  const admin = canSeeTraffic(viewer.role);
+  const [traffic, setTraffic] = useState<{ uid: string; load: TrafficLoad } | null>(null);
+  useEffect(() => {
+    if (!admin) return;
+    let active = true;
+    loadTraffic(30).then(
+      (data) => active && setTraffic({ uid: viewer.uid, load: { data } }),
+      (error) => {
+        console.error("loadTraffic failed", error);
+        if (active) setTraffic({ uid: viewer.uid, load: { failed: true } });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [admin, viewer.uid, attempt]);
+  const trafficLoad = traffic?.uid === viewer.uid ? traffic.load : null;
+  const month =
+    trafficLoad && "data" in trafficLoad ? trafficLoad.data.days.reduce((a, d) => addTotals(a, d.totals), emptyTotals()) : null;
+
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -56,6 +80,8 @@ function Dashboard({ viewer }: { viewer: Viewer }) {
           New post
         </Link>
       </div>
+
+      {admin && <TrafficCard loaded={trafficLoad} />}
 
       {!current ? (
         <p className="mt-8 flex items-center gap-2 text-muted" role="status">
@@ -76,13 +102,22 @@ function Dashboard({ viewer }: { viewer: Viewer }) {
           </button>
         </div>
       ) : (
-        <Overview data={current.data} handle={viewer.handle} />
+        <Overview data={current.data} handle={viewer.handle} month={month} />
       )}
     </section>
   );
 }
 
-function Overview({ data, handle }: { data: StudioOverview; handle: string | null }) {
+function Overview({
+  data,
+  handle,
+  month,
+}: {
+  data: StudioOverview;
+  handle: string | null;
+  /** The last 30 days of visits, for the site owner only */
+  month: TrafficTotals | null;
+}) {
   const { posts, comments, answers } = data;
   const published = posts.filter((p) => p.status === "published").length;
   const totalAnswers = [...answers.values()].reduce((a, b) => a + b, 0);
@@ -121,6 +156,16 @@ function Overview({ data, handle }: { data: StudioOverview; handle: string | nul
               <th scope="col" className="py-2 pe-3 font-semibold">
                 Post
               </th>
+              {month && (
+                <>
+                  <th scope="col" className="px-3 py-2 text-right font-semibold">
+                    Views <span className="font-normal">30d</span>
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right font-semibold">
+                    Reads <span className="font-normal">30d</span>
+                  </th>
+                </>
+              )}
               <th scope="col" className="px-3 py-2 text-right font-semibold">
                 Comments
               </th>
@@ -163,6 +208,16 @@ function Overview({ data, handle }: { data: StudioOverview; handle: string | nul
                       )}
                     </p>
                   </td>
+                  {month && (
+                    <>
+                      <td className="px-3 py-3 text-right text-ink tabular-nums">
+                        {month.postViews[post.id] ?? <span className="text-muted">0</span>}
+                      </td>
+                      <td className="px-3 py-3 text-right text-ink tabular-nums">
+                        {month.postReads[post.id] ?? <span className="text-muted">0</span>}
+                      </td>
+                    </>
+                  )}
                   <td className="px-3 py-3 text-right tabular-nums">
                     {stats ? (
                       <Link

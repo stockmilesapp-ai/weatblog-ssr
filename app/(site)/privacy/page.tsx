@@ -15,8 +15,17 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "Reading",
     body: [
-      "You can read every story without signing in. WeAtBlog shows no ads and uses no analytics or tracking cookies.",
-      "Like any website, our host (Netlify) uses your IP address to send you the pages.",
+      "You can read every story without signing in. WeAtBlog shows no ads and uses no tracking cookies.",
+      "Like any website, our host (Vercel) uses your IP address to send you the pages.",
+    ],
+  },
+  {
+    title: "Counting visits",
+    body: [
+      "To see how the blog is doing, we count visits as daily totals only: how many page opens, how many people came that day and whether they had been before, how many read a story to the end, and how many came from where (for example \u201cIndia: 14\u201d or \u201cInstagram: 9\u201d).",
+      "With each visit we count the country, region and city that your internet address points to, which website or tagged link brought you, your type of device (phone, tablet or computer) and your browser's name. Each one only adds to a total. Your IP address and your browser's full details are not kept.",
+      "We don't use cookies for this, we don't give you an id, and we can't follow anyone from one visit to the next. Only the owner of WeAtBlog sees the totals.",
+      "Visits from a browser where a writer has used the studio are not counted.",
     ],
   },
   {
@@ -26,6 +35,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
       "While you sign in to comment, the comment you started is kept in your browser for a moment, so it isn't lost.",
       "Once you sign in, Firebase keeps you signed in on that device until you sign out.",
       "When you answer a question in a story, your browser remembers that you answered it, and your age group choice if you gave one, so you aren't asked again.",
+      "So that a visit is counted only once a day, your browser keeps the last day you visited, whether you have visited before, and which stories you opened and read that day. None of this identifies you, and clearing this site's data in your browser removes it.",
     ],
   },
   {

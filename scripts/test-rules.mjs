@@ -60,6 +60,7 @@ const as = {
   blocked: token("blockedUser", { name: "Blocked User" }),
   anon: token("anonReader", { anonymous: true }),
   anon2: token("anonReader2", { anonymous: true }),
+  admin: token("siteAdmin", { name: "Site Admin" }),
   none: null,
 };
 
@@ -164,6 +165,7 @@ await commit(OWNER, [
   set("users/reader", { role: "reader", status: "active" }),
   set("users/reader2", { role: "reader", status: "active" }),
   set("users/blockedUser", { role: "reader", status: "blocked" }),
+  set("users/siteAdmin", { role: "platform_admin", status: "active" }),
   set(`posts/${PUB}`, { ownerUid: "writer", status: "published" }),
   set(`posts/${DRAFT}`, { ownerUid: "writer", status: "draft" }),
   set(`posts/${OTHERS}`, { ownerUid: "otherWriter", status: "published" }),
@@ -308,6 +310,19 @@ await allow("after removing it, the reader can answer again",
 await refuse("another writer deletes the block", commit(as.other, [del(`blocks/${QUESTION}`)]));
 await allow("the owner deletes a block's answers and then the block",
   commit(as.writer, [del(`blocks/${QUESTION}/responses/reader`), del(`blocks/${QUESTION}`)]));
+
+// ---------- traffic ----------
+
+await commit(OWNER, [set("traffic/total", { views: 5 }), set("traffic/days/d/2026-12-20", { views: 2 })]);
+for (const who of ["none", "anon", "reader", "writer", "admin"]) {
+  await refuse(`${who} writes the totals`, commit(as[who], [set("traffic/total", { views: 999 })]));
+  await refuse(`${who} adds a day`, commit(as[who], [set("traffic/days/d/2026-12-21", { views: 1 })]));
+}
+await refuse("a signed-out visitor reads the totals", read(as.none, "traffic/total"));
+await refuse("a reader reads a day", read(as.reader, "traffic/days/d/2026-12-20"));
+await refuse("a writer reads the totals", read(as.writer, "traffic/total"));
+await allow("the site admin reads the totals", read(as.admin, "traffic/total"));
+await allow("the site admin reads a day", read(as.admin, "traffic/days/d/2026-12-20"));
 
 // ---------- result ----------
 
