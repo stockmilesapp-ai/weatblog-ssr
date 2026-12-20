@@ -7,10 +7,10 @@ import { LikeButton } from "@/components/LikeButton";
 import { NextLesson } from "@/components/NextLesson";
 import { MoreFromWriter, WriterCard } from "@/components/PostEnd";
 import { categoryColours } from "@/lib/categoryColors";
-import { getLikeCount, getPostPage, getRecentPosts, listPostParams, parseHandle, type PostPage as PostData } from "@/lib/posts";
+import { getLikeCounts, getPostPage, getRecentPosts, listPostParams, parseHandle, type PostPage as PostData } from "@/lib/posts";
 import { postViewCounts } from "@/lib/server/trafficStore";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
-import { shownViews } from "@/lib/text";
+import { cardStats } from "@/lib/text";
 
 // The page reads the URL to find the post, so it may wait for the data. Without this,
 // Netlify's on-request prerender of a post not built ahead of time fails with a blank 500.
@@ -87,10 +87,12 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
   const page = await load(params);
   if (!page) notFound();
   const { writer, post, content, next, more } = page;
-  // The same category colours as the home page, and the cards' view counts (both cached)
-  const [recent, counts, likes] = await Promise.all([getRecentPosts(50), postViewCounts(), getLikeCount(post.id)]);
+  // The same category colours as the home page, and views and likes for this post and its cards
+  // (all cached)
+  const [recent, counts, likeCounts] = await Promise.all([getRecentPosts(50), postViewCounts(), getLikeCounts()]);
+  const likes = likeCounts[post.id] ?? 0;
   const colours = categoryColours(recent.map((story) => story.post));
-  const views = shownViews(counts, more.map((card) => card.id));
+  const stats = cardStats(counts, likeCounts, more.map((card) => card.id));
 
   return (
     <main className="flex-1">
@@ -125,7 +127,7 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
           <WriterCard writer={writer} />
         </div>
         {next && <NextLesson handle={writer.handle} post={next} />}
-        <MoreFromWriter writer={writer} posts={more} colours={colours} views={views} />
+        <MoreFromWriter writer={writer} posts={more} colours={colours} stats={stats} />
       </div>
     </main>
   );

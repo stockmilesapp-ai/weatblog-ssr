@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { HeartIcon } from "@/components/statIcons";
 
 // Firebase downloads only when it's needed: the reader taps Like, or liked this post before here.
 const likes = () => import("@/lib/client/likes");
@@ -20,21 +21,6 @@ const remembersLiked = (postId: string) => {
     return false;
   }
 };
-
-function HeartIcon({ filled }: { filled: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      className={`size-4 transition-colors ${filled ? "fill-current" : "fill-none"}`}
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinejoin="round"
-    >
-      <path d="M12 20.5s-7.5-4.6-9.3-9.4C1.4 7.7 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.6 3.2 4.3 6.6-1.8 4.8-9.3 9.4-9.3 9.4z" />
-    </svg>
-  );
-}
 
 /**
  * Like a post, or take the like back. The count starts from the server's (cached for a minute)

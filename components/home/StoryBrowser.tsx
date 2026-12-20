@@ -7,7 +7,7 @@ import { categoryOptions } from "@/components/home/categoryOptions";
 import { StoryGrid } from "@/components/StoryGrid";
 import type { CategoryColours } from "@/lib/categoryColors";
 import type { RecentPost } from "@/lib/posts";
-import { categoryLabel } from "@/lib/text";
+import { categoryLabel, type CardStats } from "@/lib/text";
 
 /**
  * The home page's story list with a category filter and a sort order. Both live in the address
@@ -29,8 +29,8 @@ type Props = {
   colours: CategoryColours;
   /** Post ids, most viewed first */
   viewOrder: string[];
-  /** The counts the cards show (lib/text shownViews) */
-  views: Record<string, number>;
+  /** Each card's views and likes (lib/text cardStats) */
+  stats: CardStats;
 };
 
 const time = (iso: string | null) => (iso ? Date.parse(iso) : 0);
@@ -48,7 +48,7 @@ function sortStories(stories: RecentPost[], sort: Sort, viewOrder: string[]) {
   return list.sort(newest);
 }
 
-export function StoryBrowser({ stories, colours, viewOrder, views }: Props) {
+export function StoryBrowser({ stories, colours, viewOrder, stats }: Props) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -118,11 +118,11 @@ export function StoryBrowser({ stories, colours, viewOrder, views }: Props) {
                 <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: o.colour }} />
                 {categoryLabel(o.name)}
               </h3>
-              <StoryGrid stories={shown.filter(({ post }) => post.category === o.name)} colours={colours} views={views} heading="h4" />
+              <StoryGrid stories={shown.filter(({ post }) => post.category === o.name)} colours={colours} stats={stats} heading="h4" />
             </section>
           ))
       ) : (
-        <StoryGrid stories={shown} colours={colours} views={views} />
+        <StoryGrid stories={shown} colours={colours} stats={stats} />
       )}
     </>
   );

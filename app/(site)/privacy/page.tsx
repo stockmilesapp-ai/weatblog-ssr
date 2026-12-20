@@ -25,7 +25,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
       "To see how the blog is doing, we count visits as daily totals only: how many page opens, how many people came that day and whether they had been before, how many read a story to the end, and how many came from where (for example \u201cIndia: 14\u201d or \u201cInstagram: 9\u201d).",
       "With each visit we count the country, region and city that your internet address points to, which website or tagged link brought you, your type of device (phone, tablet or computer) and your browser's name. Each one only adds to a total. Your IP address and your browser's full details are not kept.",
       "We don't use cookies for this, we don't give you an id, and we can't follow anyone from one visit to the next. Only the owner of WeAtBlog sees the totals.",
-      "One total is public: how many times each story has been opened, shown on its card once it reaches 10 (for example \u201c1.2k views\u201d), and used for the home page's \u201cMost viewed\u201d order.",
+      "One total is public: how many times each story has been opened, shown on its card next to an eye (for example \u201c1.2k\u201d), and used for the home page's \u201cMost viewed\u201d order.",
       "Visits from a browser where a writer has used the studio are not counted.",
     ],
   },
@@ -60,7 +60,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     title: "Likes",
     body: [
       "You can like a story without signing in. We keep only that you liked it and when, linked to your Google account if you are signed in, or else to a random id that Firebase keeps in your browser. That is how each person counts once.",
-      "Everyone sees how many likes a story has, never who liked it. Tap Like again to take your like back; it is removed and the count goes down.",
+      "Everyone sees how many likes a story has, on the story and on its card, never who liked it. Tap Like again to take your like back; it is removed and the count goes down.",
     ],
   },
   {

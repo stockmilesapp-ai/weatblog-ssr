@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife } from "next/cache";
 import { prepareCodePost, type CodePostContent } from "./codePost";
-import { getDocument, queryPosts, type Doc } from "./firestore";
+import { getDocument, listDocuments, queryPosts, type Doc } from "./firestore";
 import { isTelugu } from "./text";
 import { blockIdsIn, toBlock, type PublicBlock } from "./blocks";
 import { toCategory } from "@/lib/studio/postFields";
@@ -207,14 +207,21 @@ export async function getWriterPage(handle: string): Promise<WriterPage | null> 
   return { writer, posts: (await getWriterPosts(writer)).map(toCard) };
 }
 
-/** A post's like total (postStats/{postId}), for its page; 0 when nobody has liked it yet. */
-export async function getLikeCount(postId: string): Promise<number> {
+/**
+ * Like totals per post id (postStats), for the story cards: one read for all of them, kept for a
+ * minute. Only posts with at least one like; {} when the read fails.
+ */
+export async function getLikeCounts(): Promise<Record<string, number>> {
   "use cache";
   cacheLife(POST_LIFE);
   try {
-    const likes = (await getDocument(`postStats/${postId}`))?.data.likes;
-    return typeof likes === "number" && likes > 0 ? likes : 0;
-  } catch {
-    return 0;
+    const counts: Record<string, number> = {};
+    for (const { id, data } of await listDocuments("postStats", 300)) {
+      if (typeof data.likes === "number" && data.likes > 0) counts[id] = data.likes;
+    }
+    return counts;
+  } catch (error) {
+    console.error("Reading the like counts failed", error);
+    return {};
   }
 }

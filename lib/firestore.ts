@@ -40,6 +40,14 @@ export async function getDocument(path: string): Promise<Doc | null> {
   return toDoc(await res.json());
 }
 
+/** Every document in a top-level collection, up to `pageSize`, as a signed-out visitor */
+export async function listDocuments(collection: string, pageSize: number): Promise<Doc[]> {
+  const res = await fetch(`${root}/${collection}?pageSize=${pageSize}&key=${firebaseConfig.apiKey}`);
+  if (!res.ok) throw new Error(`Firestore list failed: ${res.status}`);
+  const body: { documents?: RawDoc[] } = await res.json();
+  return (body.documents ?? []).map(toDoc);
+}
+
 export async function queryPosts(
   equals: Record<string, string>,
   { newestFirst = false, limit }: { newestFirst?: boolean; limit: number },

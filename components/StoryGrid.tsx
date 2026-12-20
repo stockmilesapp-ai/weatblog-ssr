@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Avatar } from "@/components/comments/Avatar";
 import { colourOf, type CategoryColours } from "@/lib/categoryColors";
 import type { RecentPost } from "@/lib/posts";
-import { categoryLabel, formatDate, isTelugu, viewsLabel } from "@/lib/text";
+import { EyeIcon, HeartIcon } from "@/components/statIcons";
+import { categoryLabel, formatDate, isTelugu, shortCount, spokenStats, type CardStats } from "@/lib/text";
 
 /**
  * Stories as a grid of cards in four sizes, like a magazine page. The first story is the feature;
@@ -34,12 +35,12 @@ export function StoryGrid({
   colours,
   heading = "h3",
   uniform = false,
-  views = {},
+  stats = {},
 }: {
   stories: RecentPost[];
   colours: CategoryColours;
-  /** Views per post id, already limited to the ones worth showing (lib/text shownViews) */
-  views?: Record<string, number>;
+  /** Views and likes per post id, only the ones above zero (lib/text cardStats) */
+  stats?: CardStats;
   /** The card titles' level: h4 when the grid sits under a category heading */
   heading?: "h3" | "h4";
   /**
@@ -60,7 +61,7 @@ export function StoryGrid({
           colour={colourOf(colours, story.post.category)}
           heading={heading}
           showWriter={!uniform}
-          views={views[story.post.id]}
+          stats={stats[story.post.id]}
         />
       ))}
     </ul>
@@ -73,14 +74,14 @@ function StoryTile({
   colour,
   heading: Heading,
   showWriter,
-  views,
+  stats,
 }: {
   story: RecentPost;
   size: Size;
   colour: string;
   heading: "h3" | "h4";
   showWriter: boolean;
-  views?: number;
+  stats?: { views?: number; likes?: number };
 }) {
   const feature = size === "feature";
   const label = categoryLabel(post.category);
@@ -144,14 +145,25 @@ function StoryTile({
         </span>
         <span>
           {formatDate(post.publishedAt)} · {post.minutes} min read
-          {views !== undefined && (
-            <>
-              {" · "}
-              <span aria-hidden="true">{viewsLabel(views).short}</span>
-              <span className="sr-only">{viewsLabel(views).full}</span>
-            </>
-          )}
         </span>
+        {stats && (
+          // Right-aligned; on a full line it wraps to the next one and stays on the right
+          <span className={`ml-auto inline-flex items-center gap-3 font-semibold text-ink/80 tabular-nums ${feature ? "text-base" : ""}`}>
+            <span className="sr-only">{spokenStats(stats)}</span>
+            {stats.views && (
+              <span aria-hidden="true" className="inline-flex items-center gap-1">
+                <EyeIcon className={feature ? "size-5" : "size-4"} />
+                {shortCount(stats.views)}
+              </span>
+            )}
+            {stats.likes && (
+              <span aria-hidden="true" className="inline-flex items-center gap-1">
+                <HeartIcon className={feature ? "size-5" : "size-4"} />
+                {shortCount(stats.likes)}
+              </span>
+            )}
+          </span>
+        )}
       </p>
     </li>
   );

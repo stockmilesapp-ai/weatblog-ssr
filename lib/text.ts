@@ -24,23 +24,32 @@ export function categoryLabel(category: string | null) {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** Counts under this are not shown: "2 views" makes a new story look unread. */
-export const MIN_SHOWN_VIEWS = 10;
+/** A card's counts: only the ones above zero, so a new story shows none */
+export type CardStats = Record<string, { views?: number; likes?: number }>;
 
 /**
- * Only the counts a card shows, for the posts on a page: none under MIN_SHOWN_VIEWS, so the
- * smaller numbers never reach the browser.
+ * The counts for the cards on a page, from all-time views and like totals: only these posts,
+ * and only counts above zero.
  */
-export function shownViews(counts: Record<string, number>, ids: Iterable<string>) {
-  const shown: Record<string, number> = {};
-  for (const id of ids) if ((counts[id] ?? 0) >= MIN_SHOWN_VIEWS) shown[id] = counts[id];
-  return shown;
+export function cardStats(views: Record<string, number>, likes: Record<string, number>, ids: Iterable<string>) {
+  const stats: CardStats = {};
+  for (const id of ids) {
+    const entry = { ...(views[id] > 0 && { views: views[id] }), ...(likes[id] > 0 && { likes: likes[id] }) };
+    if (entry.views || entry.likes) stats[id] = entry;
+  }
+  return stats;
 }
 
 const COMPACT = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 const FULL = new Intl.NumberFormat("en");
 
-/** 1234 → { short: "1.2k views", full: "1,234 views" }: short on the card, full for screen readers */
-export function viewsLabel(n: number) {
-  return { short: `${COMPACT.format(n).toLowerCase()} views`, full: `${FULL.format(n)} views` };
+/** 1234 → "1.2k" on the card */
+export const shortCount = (n: number) => COMPACT.format(n).toLowerCase();
+
+/** { views: 1234, likes: 1 } → "1,234 views, 1 like", for screen readers */
+export function spokenStats({ views, likes }: { views?: number; likes?: number }) {
+  const parts = [];
+  if (views) parts.push(`${FULL.format(views)} ${views === 1 ? "view" : "views"}`);
+  if (likes) parts.push(`${FULL.format(likes)} ${likes === 1 ? "like" : "likes"}`);
+  return parts.join(", ");
 }

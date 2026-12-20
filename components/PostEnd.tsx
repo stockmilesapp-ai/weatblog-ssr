@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/comments/Avatar";
 import { StoryGrid } from "@/components/StoryGrid";
 import type { CategoryColours } from "@/lib/categoryColors";
+import type { CardStats } from "@/lib/text";
 import type { PostCard, Writer } from "@/lib/posts";
 
 /** Who wrote the post, with the way to their other stories. Sits right after the post. */
@@ -31,12 +32,12 @@ export function MoreFromWriter({
   writer,
   posts,
   colours,
-  views,
+  stats,
 }: {
   writer: Writer;
   posts: PostCard[];
   colours: CategoryColours;
-  views: Record<string, number>;
+  stats: CardStats;
 }) {
   if (posts.length === 0) return null;
   return (
@@ -44,7 +45,7 @@ export function MoreFromWriter({
       <h2 id="more-from" className="text-xl font-bold text-soil">
         More from {writer.name}
       </h2>
-      <StoryGrid stories={posts.map((post) => ({ writer, post }))} colours={colours} views={views} uniform />
+      <StoryGrid stories={posts.map((post) => ({ writer, post }))} colours={colours} stats={stats} uniform />
     </section>
   );
 }
