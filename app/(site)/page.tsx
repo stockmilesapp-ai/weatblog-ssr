@@ -22,15 +22,12 @@ export default async function HomePage() {
   const order = viewOrder.filter((id) => listed.has(id));
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-10 pb-16">
-      <header className="border-b border-soil/20 pb-8">
-        <h1 className="text-3xl font-bold leading-tight tracking-tight text-balance text-soil">From Code to Crops</h1>
-        <p className="mt-3 max-w-prose text-lg leading-relaxed text-ink/80">
-          A software engineer becoming a farmer in Andhra Pradesh, learning in public.
-        </p>
-      </header>
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-16">
+      {/* The stories start right under the header; the page's main heading is for screen readers
+          and search engines only. The tagline is in the footer and the share preview. */}
+      <h1 className="sr-only">WeAtBlog: From Code to Crops</h1>
 
-      <section aria-labelledby="all-stories" className="mt-10">
+      <section aria-labelledby="all-stories">
         <h2 id="all-stories" className="text-xl font-bold text-soil">
           All stories
         </h2>

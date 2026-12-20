@@ -145,10 +145,10 @@ Identity colours for categories, used for the pill's text and dot, the dot in th
 **Body and headings:** the system sans stack with Noto Sans Telugu in it, so English and Telugu share one voice and cost no download. **Logo:** Pacifico, self-hosted, used for the "WeAt Blog" wordmark in the header and footer, and for the faint category word on the home page's feature card (from tablet width up).
 
 ### Hierarchy
-- **Display** (700, 30px, 1.25, tracking -0.025em, balanced): one per page: "From Code to Crops" on home, the writer's name on their page.
+- **Display** (700, 30px, 1.25, tracking -0.025em, balanced): one per page, such as the writer's name on their page. The home page has no visible display heading: its h1 ("WeAtBlog: From Code to Crops") is for screen readers only, so the stories start right under the header.
 - **Headline** (700, 20px): section headings such as "All stories" and "More from {writer}".
 - **Title** (600, 18px, 1.375; 1.5 when the title is Telugu): story titles in lists and the Next lesson link. On home cards the title is soil, not leaf, because the whole card is the link; the feature card's title is 24px (30px from tablet width).
-- **Body** (400, 16px, 1.625): intro lines (18px on home) and excerpts, clamped to two lines in lists. On home cards the clamp depends on the card's size; Telugu excerpts there get line height 2.
+- **Body** (400, 16px, 1.625): intro lines and excerpts, clamped to two lines in lists. On home cards the clamp depends on the card's size; Telugu excerpts there get line height 2.
 - **Meta** (400, 14px, muted): date · minutes, handles, "Written by".
 - **Label** (400, 12px, muted): the "Next lesson" marker.
 
@@ -158,7 +158,7 @@ Identity colours for categories, used for the pill's text and dot, the dot in th
 - One centred column, max width 48rem (768px), with a 16px gutter. Designed first for a 375px phone.
 - The home page, header and footer are up to 72rem (1152px) wide, so the logo lines up with the card grid. Reading pages keep their 48rem column inside them.
 - The home grid: 1 column on phones, 2 from 640px, 3 from 1024px, with 16px gaps and rows at least 200px tall, packed densely so gaps only appear in the last row.
-- Page rhythm: 40px above the page header, 32px below it to its rule, 40px between sections, 64px at the bottom before the footer.
+- Page rhythm: 40px above the page header, 32px below it to its rule, 40px between sections, 64px at the bottom before the footer. The home page has no page header: "All stories" sits 24px under the site header.
 - Story rows have 20px above and below, separated by hairline rules. Lists hold stories only, with no banners.
 - A post page has no site title header: the back link, then the writer's own design full width, then the frame continues in the column.
 - The header is sticky and 56px tall, so a post's "#section" links can leave room for it.
