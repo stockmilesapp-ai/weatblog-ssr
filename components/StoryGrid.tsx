@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/comments/Avatar";
 import { colourOf, type CategoryColours } from "@/lib/categoryColors";
 import type { RecentPost } from "@/lib/posts";
+import type { StoryOutline } from "@/lib/storyOutline";
 import { EyeIcon, HeartIcon } from "@/components/statIcons";
 import { categoryLabel, formatDate, isTelugu, shortCount, spokenStats, type CardStats } from "@/lib/text";
 
@@ -36,11 +37,14 @@ export function StoryGrid({
   heading = "h3",
   uniform = false,
   stats = {},
+  outlines = {},
 }: {
   stories: RecentPost[];
   colours: CategoryColours;
   /** Views and likes per post id, only the ones above zero (lib/text cardStats) */
   stats?: CardStats;
+  /** What's inside some stories, shown on a feature card (lib/storyOutline) */
+  outlines?: Record<string, StoryOutline>;
   /** The card titles' level: h4 when the grid sits under a category heading */
   heading?: "h3" | "h4";
   /**
@@ -62,6 +66,7 @@ export function StoryGrid({
           heading={heading}
           showWriter={!uniform}
           stats={stats[story.post.id]}
+          outline={outlines[story.post.id]}
         />
       ))}
     </ul>
@@ -75,6 +80,7 @@ function StoryTile({
   heading: Heading,
   showWriter,
   stats,
+  outline,
 }: {
   story: RecentPost;
   size: Size;
@@ -82,6 +88,7 @@ function StoryTile({
   heading: "h3" | "h4";
   showWriter: boolean;
   stats?: { views?: number; likes?: number };
+  outline?: StoryOutline;
 }) {
   const feature = size === "feature";
   const label = categoryLabel(post.category);
@@ -137,6 +144,8 @@ function StoryTile({
         </p>
       )}
 
+      {feature && outline && <FeatureOutline outline={outline} />}
+
       <p className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-4 text-sm text-muted">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-(--cat) ring-1 ring-[color-mix(in_srgb,var(--cat)_35%,white)]">
           <span aria-hidden="true" className="size-1.5 rounded-full bg-(--cat)" />
@@ -166,5 +175,40 @@ function StoryTile({
         )}
       </p>
     </li>
+  );
+}
+
+/**
+ * "In this story" on the feature card: its section headings, or the start of its text. From
+ * 640px only, where the feature is two rows tall; on phones every card is sized by its text.
+ */
+function FeatureOutline({ outline }: { outline: StoryOutline }) {
+  if ("headings" in outline) {
+    return (
+      <div className="mt-6 hidden sm:block">
+        <p className="text-xs font-semibold tracking-wider text-muted uppercase">In this story</p>
+        <ul className="mt-2.5 space-y-2 text-ink/80">
+          {outline.headings.map((heading) => (
+            <li
+              key={heading}
+              lang={isTelugu(heading) ? "te" : undefined}
+              className="flex items-baseline gap-2.5 leading-snug"
+            >
+              <span aria-hidden="true" className="size-1.5 shrink-0 translate-y-[-0.15em] rounded-full bg-(--cat)" />
+              <span className="truncate">{heading}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+  const telugu = isTelugu(outline.opening);
+  return (
+    <p
+      lang={telugu ? "te" : undefined}
+      className={`mt-4 hidden text-ink/70 sm:line-clamp-6 ${telugu ? "leading-loose" : "leading-relaxed"}`}
+    >
+      {outline.opening}
+    </p>
   );
 }

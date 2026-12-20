@@ -4,12 +4,16 @@ import { categoryOptions } from "@/components/home/categoryOptions";
 import { StoryBrowser, StoryControls } from "@/components/home/StoryBrowser";
 import { StoryGrid } from "@/components/StoryGrid";
 import { categoryColours } from "@/lib/categoryColors";
-import { getLikeCounts, getRecentPosts } from "@/lib/posts";
+import { getLikeCounts, getRecentPosts, getStoryOutline } from "@/lib/posts";
+import type { StoryOutline } from "@/lib/storyOutline";
 import { postViewCounts } from "@/lib/server/trafficStore";
 import { cardStats } from "@/lib/text";
 
 // Title, description and share preview come from the root layout
 export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+// How many of the newest stories get "In this story" on their feature card
+const OUTLINED = 6;
 
 // Navigations here may wait for the data: its cache is too short for an instant shell.
 export const instant = false;
@@ -22,6 +26,15 @@ export default async function HomePage() {
   // "Most viewed" order for the posts on this page, and each card's views and likes
   const order = ids.filter((id) => counts[id]).sort((a, b) => counts[b] - counts[a]);
   const stats = cardStats(counts, likes, ids);
+  // What's inside the newest few stories, for the feature card (one read each, kept 15 minutes).
+  // Other stories that become a feature after a filter or sort show their summary only.
+  const outlines: Record<string, StoryOutline> = {};
+  await Promise.all(
+    ids.slice(0, OUTLINED).map(async (id) => {
+      const outline = await getStoryOutline(id);
+      if (outline) outlines[id] = outline;
+    }),
+  );
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-16">
@@ -45,11 +58,11 @@ export default async function HomePage() {
             fallback={
               <>
                 <StoryControls options={categoryOptions(stories, colours)} shown={stories.length} total={stories.length} />
-                <StoryGrid stories={stories} colours={colours} stats={stats} />
+                <StoryGrid stories={stories} colours={colours} stats={stats} outlines={outlines} />
               </>
             }
           >
-            <StoryBrowser stories={stories} colours={colours} viewOrder={order} stats={stats} />
+            <StoryBrowser stories={stories} colours={colours} viewOrder={order} stats={stats} outlines={outlines} />
           </Suspense>
         )}
       </section>

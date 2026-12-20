@@ -5,6 +5,7 @@ import { getDocument, listDocuments, queryPosts, type Doc } from "./firestore";
 import { isTelugu } from "./text";
 import { blockIdsIn, toBlock, type PublicBlock } from "./blocks";
 import { toCategory } from "@/lib/studio/postFields";
+import { outlineOf, type StoryOutline } from "./storyOutline";
 
 /**
  * Fresh content. The old Studio writes straight to Firestore and can't tell this app that a post
@@ -223,5 +224,21 @@ export async function getLikeCounts(): Promise<Record<string, number>> {
   } catch (error) {
     console.error("Reading the like counts failed", error);
     return {};
+  }
+}
+
+/**
+ * What's inside a story, for its feature card on the home page (lib/storyOutline). Read from the
+ * post's text; kept for 15 minutes, as headings change rarely. Null when there is nothing to show.
+ */
+export async function getStoryOutline(postId: string): Promise<StoryOutline | null> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  try {
+    const body = (await getDocument(`posts/${postId}/body/main`))?.data;
+    return outlineOf(text(body?.html));
+  } catch (error) {
+    console.error("Reading a story outline failed", error);
+    return null;
   }
 }
