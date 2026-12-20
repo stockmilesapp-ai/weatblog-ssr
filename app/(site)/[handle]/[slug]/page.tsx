@@ -5,8 +5,8 @@ import { CodePost } from "@/components/codePost/CodePost";
 import { Comments } from "@/components/comments/Comments";
 import { NextLesson } from "@/components/NextLesson";
 import { MoreFromWriter, WriterCard } from "@/components/PostEnd";
-import { StoryCard } from "@/components/StoryCard";
-import { getPostPage, listPostParams, parseHandle, type PostPage as PostData } from "@/lib/posts";
+import { categoryColours } from "@/lib/categoryColors";
+import { getPostPage, getRecentPosts, listPostParams, parseHandle, type PostPage as PostData } from "@/lib/posts";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 // The page reads the URL to find the post, so it may wait for the data. Without this,
@@ -84,6 +84,8 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
   const page = await load(params);
   if (!page) notFound();
   const { writer, post, content, next, more } = page;
+  // The same category colours as the home page (cached, so no extra wait)
+  const colours = categoryColours((await getRecentPosts(50)).map((story) => story.post));
 
   return (
     <main className="flex-1">
@@ -108,14 +110,16 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
       </article>
 
       <div className="mx-auto max-w-3xl px-4 pb-16">
-        {/* Small top margin: the writer's design already ends with its own bottom padding. */}
-        <div className="mt-2 mb-10">
-          <StoryCard />
+        {/* Comments first, while the post is fresh. Small top margin: the writer's design already
+            ends with its own bottom padding. */}
+        <div className="mt-2">
+          <Comments postId={post.id} postOwnerUid={writer.uid} closed={post.commentsClosed} />
         </div>
-        <WriterCard writer={writer} />
+        <div className="mt-10">
+          <WriterCard writer={writer} />
+        </div>
         {next && <NextLesson handle={writer.handle} post={next} />}
-        <MoreFromWriter writer={writer} posts={more} />
-        <Comments postId={post.id} postOwnerUid={writer.uid} closed={post.commentsClosed} />
+        <MoreFromWriter writer={writer} posts={more} colours={colours} />
       </div>
     </main>
   );

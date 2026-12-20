@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Avatar } from "@/components/comments/Avatar";
-import { StoryItem } from "@/components/StoryItem";
+import { StoryGrid } from "@/components/StoryGrid";
+import type { CategoryColours } from "@/lib/categoryColors";
 import type { PostCard, Writer } from "@/lib/posts";
 
 /** Who wrote the post, with the way to their other stories. Sits right after the post. */
@@ -22,19 +23,18 @@ export function WriterCard({ writer }: { writer: Writer }) {
   );
 }
 
-/** A few of the writer's other posts, so a reader who finished has somewhere to go. */
-export function MoreFromWriter({ writer, posts }: { writer: Writer; posts: PostCard[] }) {
+/**
+ * A few of the writer's other posts, so a reader who finished has somewhere to go: cards like the
+ * home page's, all one size, in the home page's category colours.
+ */
+export function MoreFromWriter({ writer, posts, colours }: { writer: Writer; posts: PostCard[]; colours: CategoryColours }) {
   if (posts.length === 0) return null;
   return (
     <section aria-labelledby="more-from" className="mt-10">
       <h2 id="more-from" className="text-xl font-bold text-soil">
         More from {writer.name}
       </h2>
-      <ul className="mt-2 divide-y divide-line">
-        {posts.map((post) => (
-          <StoryItem key={post.id} post={post} writer={writer} />
-        ))}
-      </ul>
+      <StoryGrid stories={posts.map((post) => ({ writer, post }))} colours={colours} uniform />
     </section>
   );
 }

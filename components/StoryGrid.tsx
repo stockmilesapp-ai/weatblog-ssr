@@ -33,16 +33,31 @@ export function StoryGrid({
   stories,
   colours,
   heading = "h3",
+  uniform = false,
 }: {
   stories: RecentPost[];
   colours: CategoryColours;
   /** The card titles' level: h4 when the grid sits under a category heading */
   heading?: "h3" | "h4";
+  /**
+   * Every card the same size, at most 2 columns, without the writer line: for "More from" under
+   * a post, where a feature card would compete with the post just read.
+   */
+  uniform?: boolean;
 }) {
   return (
-    <ul className="mt-5 grid grid-flow-dense auto-rows-[minmax(12.5rem,auto)] grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul
+      className={`mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 ${uniform ? "" : "grid-flow-dense auto-rows-[minmax(12.5rem,auto)] lg:grid-cols-3"}`}
+    >
       {stories.map((story, i) => (
-        <StoryTile key={story.post.id} story={story} size={sizeAt(i)} colour={colourOf(colours, story.post.category)} heading={heading} />
+        <StoryTile
+          key={story.post.id}
+          story={story}
+          size={uniform ? "standard" : sizeAt(i)}
+          colour={colourOf(colours, story.post.category)}
+          heading={heading}
+          showWriter={!uniform}
+        />
       ))}
     </ul>
   );
@@ -53,11 +68,13 @@ function StoryTile({
   size,
   colour,
   heading: Heading,
+  showWriter,
 }: {
   story: RecentPost;
   size: Size;
   colour: string;
   heading: "h3" | "h4";
+  showWriter: boolean;
 }) {
   const feature = size === "feature";
   const label = categoryLabel(post.category);
@@ -80,18 +97,20 @@ function StoryTile({
         </span>
       )}
 
-      <Link
-        href={`/@${writer.handle}`}
-        // Above the card's stretched link, so the writer stays its own link
-        className="relative z-10 flex w-fit items-center gap-2 text-sm font-medium text-ink underline-offset-4 hover:underline"
-      >
-        <Avatar name={writer.name} photo={writer.photo} size={feature ? "size-8" : "size-6"} />
-        {writer.name}
-      </Link>
+      {showWriter && (
+        <Link
+          href={`/@${writer.handle}`}
+          // Above the card's stretched link, so the writer stays its own link
+          className="relative z-10 mb-3 flex w-fit items-center gap-2 text-sm font-medium text-ink underline-offset-4 hover:underline"
+        >
+          <Avatar name={writer.name} photo={writer.photo} size={feature ? "size-8" : "size-6"} />
+          {writer.name}
+        </Link>
+      )}
 
       <Heading
         lang={post.telugu ? "te" : undefined}
-        className={`mt-3 font-semibold text-balance text-soil ${feature ? "text-2xl sm:text-3xl" : "text-lg"} ${post.telugu ? "leading-normal" : "leading-snug"}`}
+        className={`font-semibold text-balance text-soil ${feature ? "text-2xl sm:text-3xl" : "text-lg"} ${post.telugu ? "leading-normal" : "leading-snug"}`}
       >
         <Link
           href={`/@${writer.handle}/${post.slug}`}

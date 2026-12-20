@@ -57,7 +57,7 @@ export type PostPage = {
 };
 
 /** How many other posts "More from <writer>" shows under a post. */
-const MORE_LIMIT = 3;
+const MORE_LIMIT = 4;
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 

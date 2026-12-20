@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 /** The plane on the route line, drawn rather than an emoji so it takes the site's colour. */
 function PlaneIcon() {
   return (
@@ -9,7 +7,7 @@ function PlaneIcon() {
   );
 }
 
-/** New York City to Andhra Pradesh as a dashed flight path. Shared by the card and /story. */
+/** New York City to Andhra Pradesh as a dashed flight path, on /story. */
 export function RouteLine({ className = "text-sm" }: { className?: string }) {
   return (
     <span
@@ -32,22 +30,3 @@ export function RouteLine({ className = "text-sm" }: { className?: string }) {
   );
 }
 
-/**
- * The one promo on the site, after each post: the writer's own story instead of an ad.
- * The whole card is one link, to /story.
- */
-export function StoryCard() {
-  return (
-    <Link
-      href="/story"
-      className="group block rounded-sm border border-line bg-paper px-5 py-5 no-underline"
-    >
-      <span className="block text-lg font-bold leading-snug text-soil">The WeAtBlog Story</span>
-      <span className="mt-1 block text-ink/80">From writing code to growing crops.</span>
-      <RouteLine className="mt-4 text-sm" />
-      <span className="mt-4 inline-block py-1 text-sm font-semibold text-leaf group-hover:underline group-hover:underline-offset-4">
-        Read the story <span aria-hidden="true">→</span>
-      </span>
-    </Link>
-  );
-}
