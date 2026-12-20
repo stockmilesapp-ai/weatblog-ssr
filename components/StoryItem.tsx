@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Avatar } from "@/components/comments/Avatar";
 import type { PostCard, Writer } from "@/lib/posts";
-import { formatDate, isTelugu } from "@/lib/text";
+import { categoryLabel, formatDate, isTelugu } from "@/lib/text";
 
 type Props = {
   post: PostCard;
@@ -10,7 +10,7 @@ type Props = {
   showWriter?: boolean;
 };
 
-/** One story in a list (`<ul>`): title, a two-line excerpt, date and reading time. */
+/** One story in a list (`<ul>`): title, a two-line excerpt, category, date and reading time. */
 export function StoryItem({ post, writer, showWriter = false }: Props) {
   return (
     <li className="py-5">
@@ -37,8 +37,14 @@ export function StoryItem({ post, writer, showWriter = false }: Props) {
           {post.excerpt}
         </p>
       )}
-      <p className="mt-1.5 text-sm text-muted">
-        {formatDate(post.publishedAt)} · {post.minutes} min read
+      <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+        <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-leaf ring-1 ring-leaf/30">
+          <span className="sr-only">Category: </span>
+          {categoryLabel(post.category)}
+        </span>
+        <span>
+          {formatDate(post.publishedAt)} · {post.minutes} min read
+        </span>
       </p>
     </li>
   );

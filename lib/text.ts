@@ -16,3 +16,10 @@ const DATE = new Intl.DateTimeFormat("en-IN", {
 export function formatDate(iso: string | null) {
   return iso ? DATE.format(new Date(iso)) : "";
 }
+
+/** "farming" → "Farming", "personal-finance" → "Personal finance"; no category → "Other" */
+export function categoryLabel(category: string | null) {
+  if (!category) return "Other";
+  const words = category.replace(/-/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

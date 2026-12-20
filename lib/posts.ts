@@ -4,6 +4,7 @@ import { prepareCodePost, type CodePostContent } from "./codePost";
 import { getDocument, queryPosts, type Doc } from "./firestore";
 import { isTelugu } from "./text";
 import { blockIdsIn, toBlock, type PublicBlock } from "./blocks";
+import { toCategory } from "@/lib/studio/postFields";
 
 /**
  * Fresh content. The old Studio writes straight to Firestore and can't tell this app that a post
@@ -34,6 +35,8 @@ export type PostCard = {
   excerpt: string;
   minutes: number;
   publishedAt: string | null;
+  /** The post's one category ("farming"), or null when it has none */
+  category: string | null;
 };
 
 export type PostPage = {
@@ -69,6 +72,7 @@ function toCard({ id, data }: Doc): PostCard {
     excerpt: text(data.excerpt),
     minutes: Math.max(1, Number(data.readingMinutes) || 1),
     publishedAt: text(data.publishedAt) || null,
+    category: toCategory(text(data.category)),
   };
 }
 
