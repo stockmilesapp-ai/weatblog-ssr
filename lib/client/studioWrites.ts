@@ -55,6 +55,8 @@ export type SaveInput = {
   html: string;
   css: string;
   source: string;
+  /** The text the post's script builds (captureSnapshot); "" when it has none */
+  snapshot: string;
   fields: CardFields;
   tags: string[];
   category: string | null;
@@ -107,7 +109,13 @@ export async function savePost(input: SaveInput): Promise<StudioPost> {
       publishedAt: firstPublish ? now : null,
     });
   }
-  batch.set(bodyRef(postId), { html: input.html, css: input.css, source: input.source, updatedAt: now });
+  batch.set(bodyRef(postId), {
+    html: input.html,
+    css: input.css,
+    source: input.source,
+    ...(input.snapshot ? { snapshot: input.snapshot } : {}),
+    updatedAt: now,
+  });
   if (input.cleanup) {
     deleteImages(batch, await unusedImageIds(postId, previous, fields.imageIds));
     batch.delete(draftRef(postId));

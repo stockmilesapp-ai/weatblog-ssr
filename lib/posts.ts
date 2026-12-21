@@ -150,6 +150,7 @@ export async function getPostPage(handle: string, slug: string): Promise<PostPag
       text(body.css),
       text(body.source),
       new Map(blocks.map((block) => [block.id, block])),
+      text(body.snapshot),
     ),
     blocks,
     // Newest first, so the post published after this one sits just before it.

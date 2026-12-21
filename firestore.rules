@@ -285,7 +285,9 @@ service cloud.firestore {
     // Card: ownerUid, title, slug, status, format, tags, category, excerpt, coverImageId, imageIds,
     //       wordCount, readingMinutes, createdAt, updatedAt, publishedAt
     // Body: posts/{postId}/body/main { html, updatedAt }  (saved in the same batch)
-    //       Code posts (format 'html'): { html, css, source, updatedAt }
+    //       Code posts (format 'html'): { html, css, source, updatedAt, snapshot? }
+    //       snapshot: the post's text as its own script left it in the Studio preview, so agents
+    //       and text tools can read posts that build their content in the browser (lib/readerCopy)
     // Revisions: posts/{postId}/revisions/{id} { title, source, savedAt } (code posts, last 5)
 
     match /posts/{postId} {
@@ -358,16 +360,20 @@ service cloud.firestore {
 
         allow read: if canRead();
 
-        // html (all posts); css + source (code posts). Together under ~1 MB.
+        // html (all posts); css + source (code posts); snapshot (code posts with a script).
+        // Together under ~1 MB.
         function isValidBody(data) {
           let css = data.get('css', '');
           let source = data.get('source', '');
-          return data.keys().hasOnly(['html', 'css', 'source', 'updatedAt'])
+          let snapshot = data.get('snapshot', '');
+          return data.keys().hasOnly(['html', 'css', 'source', 'updatedAt', 'snapshot'])
             && data.html is string
             && data.html.size() <= 900000
             && css is string
             && source is string
-            && data.html.size() + css.size() + source.size() <= 950000
+            && snapshot is string
+            && snapshot.size() <= 400000
+            && data.html.size() + css.size() + source.size() + snapshot.size() <= 950000
             && data.updatedAt == request.time;
         }
 

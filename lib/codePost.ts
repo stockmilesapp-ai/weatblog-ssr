@@ -109,6 +109,8 @@ export function prepareCodePost(
   css: string,
   source: string,
   blocks: ReadonlyMap<string, PublicBlock> = new Map(),
+  /** The text the post's own script builds, saved by the studio; cleaned again here */
+  snapshot = "",
 ): CodePostContent {
   const safe = safeCss(css);
   const body = purify.sanitize(html, {
@@ -123,7 +125,7 @@ export function prepareCodePost(
   const questions = new Map([...blocks].map(([id, block]) => [id, block.question]));
   return {
     ...shadow,
-    markup: shadow.markup + readerCopy(body, questions),
+    markup: shadow.markup + (readerCopy(snapshot, questions) || readerCopy(body, questions)),
     script: postScript(source),
   };
 }

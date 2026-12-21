@@ -351,6 +351,30 @@ await allow("after taking it back, the reader can like again", commit(as.anon, [
 await refuse("a reader deletes the total", commit(as.reader, [del(`postStats/${PUB}`)]));
 await refuse("the writer sets their own post's total", commit(as.writer, [set(`postStats/${PUB}`, { likes: 50 })]));
 
+
+// ---------- post body: posts/{postId}/body/main ----------
+
+const body = (extra = {}) => ({ html: "<p>Hi</p>", css: "", source: "<p>Hi</p>", ...extra });
+const bodyPath = (postId) => `posts/${postId}/body/main`;
+
+await allow("a writer saves their post's body",
+  commit(as.writer, [set(bodyPath(PUB), body(), ["updatedAt"])]));
+await allow("a writer saves their post's body with a snapshot",
+  commit(as.writer, [set(bodyPath(PUB), body({ snapshot: "<h1>Day 1</h1><p>Text the script made</p>" }), ["updatedAt"])]));
+await allow("a snapshot of 400,000 characters",
+  commit(as.writer, [set(bodyPath(PUB), body({ snapshot: "x".repeat(400000) }), ["updatedAt"])]));
+await refuse("a snapshot over 400,000 characters",
+  commit(as.writer, [set(bodyPath(PUB), body({ snapshot: "x".repeat(400001) }), ["updatedAt"])]));
+await refuse("a snapshot that isn't text",
+  commit(as.writer, [set(bodyPath(PUB), body({ snapshot: 5 }), ["updatedAt"])]));
+await refuse("html, css, source and snapshot together over 950,000 characters",
+  commit(as.writer, [set(bodyPath(PUB), body({ html: "x".repeat(600000), snapshot: "x".repeat(360000) }), ["updatedAt"])]));
+await refuse("another writer saves a snapshot on someone else's post",
+  commit(as.other, [set(bodyPath(PUB), body({ snapshot: "<p>Not mine</p>" }), ["updatedAt"])]));
+await refuse("a body with an unknown field",
+  commit(as.writer, [set(bodyPath(PUB), body({ extra: "no" }), ["updatedAt"])]));
+await allow("a signed-out visitor reads a published post's body (snapshot too)", read(as.none, bodyPath(PUB)));
+
 // ---------- traffic ----------
 
 await commit(OWNER, [set("traffic/total", { views: 5 }), set("traffic/days/d/2026-12-20", { views: 2 })]);

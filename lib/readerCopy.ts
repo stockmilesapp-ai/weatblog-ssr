@@ -11,6 +11,8 @@ import { BLOCK_TAG } from "@/lib/blocks";
  * shadow host's light DOM with a slot name the post doesn't have, so browsers never draw it,
  * screen readers never read it twice and find-in-page skips it; text tools read it as the story.
  * It holds the same words a reader can see (both languages of a bilingual post), nothing extra.
+ * For a post whose own script builds its content, it is made from the snapshot the studio saved
+ * (components/studio/editor/captureSnapshot), which this cleans like any other post HTML.
  */
 
 const { window } = new JSDOM("");

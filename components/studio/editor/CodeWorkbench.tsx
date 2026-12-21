@@ -19,6 +19,7 @@ import { createBlock, loadBlock } from "@/lib/client/studioBlocks";
 import { BLOCK_TAG, blockIdsIn, blockTag, draftProblem, PLACEHOLDER_ID, type Block, type BlockType } from "@/lib/blocks";
 import { setTailwindStyles } from "./monacoSetup";
 import { PreviewFrame, type PreviewWidth } from "./PreviewFrame";
+import { captureSnapshot, SNAPSHOT_MAX } from "./captureSnapshot";
 
 type View = "code" | "split" | "preview";
 type Status = "draft" | "published";
@@ -181,6 +182,17 @@ export function CodeWorkbench({
         if (bytes(result.html) + bytes(result.css) + bytes(startSource) > MAX_BODY_BYTES) {
           throw new WriterError("This post is too big to save. Remove some content or split it into two posts.");
         }
+        // Save and Publish only (autosave keeps drafts, which nobody reads): the text the post's own
+        // script builds, so agents can read it too. Never stops a save: without it, readers lose nothing.
+        let snapshot = "";
+        if (!auto) {
+          snapshot = await captureSnapshot(result).catch((error) => {
+            console.warn("Reader copy skipped", error);
+            return "";
+          });
+          const total = bytes(result.html) + bytes(result.css) + bytes(startSource) + bytes(snapshot);
+          if (snapshot.length > SNAPSHOT_MAX || total > MAX_BODY_BYTES) snapshot = "";
+        }
         const saved = await savePost({
           postId: initial.id,
           uid,
@@ -189,6 +201,7 @@ export function CodeWorkbench({
           html: result.html,
           css: result.css,
           source: startSource,
+          snapshot,
           fields: cardFields(result.html, result.description),
           tags: startSettings.tags.length ? startSettings.tags : result.keywords,
           category: startSettings.category ?? result.category,
