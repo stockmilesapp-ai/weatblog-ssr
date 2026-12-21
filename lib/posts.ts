@@ -17,7 +17,7 @@ import { outlineOf, type StoryOutline } from "./storyOutline";
  * - expire: a page nobody opened for an hour is built fresh before it is shown.
  * Each refresh costs a few Firestore reads, at most once a minute per page.
  */
-const POST_LIFE = { stale: 60, revalidate: 60, expire: 3600 };
+export const POST_LIFE = { stale: 60, revalidate: 60, expire: 3600 };
 
 /** Same rules as the old app and the Firestore rules. */
 const HANDLE = /^[a-z0-9_]{3,30}$/;

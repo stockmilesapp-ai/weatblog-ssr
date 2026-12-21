@@ -2,7 +2,7 @@ import "server-only";
 import DOMPurify from "dompurify";
 import { JSDOM } from "jsdom";
 import { shadowMarkup } from "@/lib/codePostShell";
-import { readerCopy } from "@/lib/readerCopy";
+import { readerCopySlot, readerHtml } from "@/lib/readerCopy";
 import { BLOCK_TAG, blockSlot, TYPE_LABELS, type PublicBlock } from "@/lib/blocks";
 
 const YOUTUBE_ID =
@@ -102,6 +102,8 @@ export type CodePostContent = {
   /** @property does nothing inside a shadow root, so these rules go in the page. */
   propertyCss: string;
   script: string;
+  /** The plain copy alone (lib/readerCopy), for the markdown version; "" when there is none */
+  readerHtml: string;
 };
 
 export function prepareCodePost(
@@ -123,9 +125,11 @@ export function prepareCodePost(
   });
   const shadow = shadowMarkup(blockSlots(body, blocks), safe);
   const questions = new Map([...blocks].map(([id, block]) => [id, block.question]));
+  const reader = readerHtml(snapshot, questions) || readerHtml(body, questions);
   return {
     ...shadow,
-    markup: shadow.markup + (readerCopy(snapshot, questions) || readerCopy(body, questions)),
+    markup: shadow.markup + readerCopySlot(reader),
     script: postScript(source),
+    readerHtml: reader,
   };
 }

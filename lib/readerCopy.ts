@@ -31,11 +31,16 @@ const ATTRS = ["href", "lang", "alt", "colspan", "rowspan", "datetime", "title"]
 /** The slot name the copy hangs from: no post has a <slot> with it, so it is never shown. */
 export const READER_COPY_SLOT = "weatblog-reader-copy";
 
+/** The clean copy in its slot, for the page; "" when there is none */
+export const readerCopySlot = (html: string) =>
+  html ? `<div slot="${READER_COPY_SLOT}" data-reader-copy="">${html}</div>` : "";
+
 /**
- * `body` is the post HTML already cleaned by lib/codePost (before block cards are added).
- * Block tags become their question in words. Returns "" when the post has no text.
+ * `body` is the post HTML already cleaned by lib/codePost (before block cards are added), or the
+ * studio's snapshot. Block tags become their question in words. Returns "" when it has no text.
+ * The markdown version of a post (app/api/md) is made from this too.
  */
-export function readerCopy(body: string, questions: ReadonlyMap<string, string> = new Map()) {
+export function readerHtml(body: string, questions: ReadonlyMap<string, string> = new Map()) {
   const withQuestions = body.replace(BLOCK_TAG, (_tag, id: string) => {
     const question = questions.get(id);
     return question ? `<p>Question: ${escapeHtml(question)}</p>` : "";
@@ -65,8 +70,7 @@ export function readerCopy(body: string, questions: ReadonlyMap<string, string> 
   });
 
   const html = purify.sanitize(document.body.innerHTML, { ALLOWED_TAGS: TAGS, ALLOWED_ATTR: ATTRS });
-  if (!plainText(html)) return "";
-  return `<div slot="${READER_COPY_SLOT}" data-reader-copy="">${html}</div>`;
+  return plainText(html) ? html : "";
 }
 
 /** Inline elements only: block elements are already on lines of their own */

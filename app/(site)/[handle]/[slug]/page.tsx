@@ -47,7 +47,11 @@ export async function generateMetadata({ params }: PageProps<"/[handle]/[slug]">
     title: post.title,
     description: post.excerpt || undefined,
     authors: [{ name: writer.name, url: `/@${writer.handle}` }],
-    alternates: { canonical: postPath(page) },
+    alternates: {
+      canonical: postPath(page),
+      // The same story as Markdown, for AI agents (app/api/md)
+      types: { "text/markdown": [{ url: `${postPath(page)}.md`, title: `${post.title} (Markdown)` }] },
+    },
     openGraph: {
       type: "article",
       siteName: SITE_NAME,
