@@ -2,6 +2,7 @@ import "server-only";
 import DOMPurify from "dompurify";
 import { JSDOM } from "jsdom";
 import { shadowMarkup } from "@/lib/codePostShell";
+import { readerCopy } from "@/lib/readerCopy";
 import { BLOCK_TAG, blockSlot, TYPE_LABELS, type PublicBlock } from "@/lib/blocks";
 
 const YOUTUBE_ID =
@@ -93,7 +94,10 @@ function blockSlots(body: string, blocks: ReadonlyMap<string, PublicBlock>) {
 }
 
 export type CodePostContent = {
-  /** Declarative shadow DOM: the browser renders it before any JavaScript runs. */
+  /**
+   * Declarative shadow DOM: the browser renders it before any JavaScript runs. After it, a plain
+   * copy of the story for agents and text tools, which never shows (lib/readerCopy).
+   */
   markup: string;
   /** @property does nothing inside a shadow root, so these rules go in the page. */
   propertyCss: string;
@@ -115,5 +119,11 @@ export function prepareCodePost(
       "frame", "frameset", "noscript", "template",
     ],
   });
-  return { ...shadowMarkup(blockSlots(body, blocks), safe), script: postScript(source) };
+  const shadow = shadowMarkup(blockSlots(body, blocks), safe);
+  const questions = new Map([...blocks].map(([id, block]) => [id, block.question]));
+  return {
+    ...shadow,
+    markup: shadow.markup + readerCopy(body, questions),
+    script: postScript(source),
+  };
 }

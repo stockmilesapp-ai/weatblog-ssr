@@ -11,6 +11,7 @@ Next.js 16 (App Router) + React 19 + Tailwind CSS 4, deployed on Netlify (free p
 
 Two post formats, rendered differently:
 - **Code posts** (format `"html"`): writer-designed HTML with the writer's own Tailwind theme, rendered inside a ShadowRoot, full width, no site title header — never styled by this app.
+  - **Readable by agents and text tools:** tools that read a page as text throw away the shadow root's `<template>`, so each code post also carries a plain copy of its words (headings, paragraphs, lists, tables, links; both languages of a bilingual post) in the shadow host's light DOM, under a slot name no post has (`lib/readerCopy.ts`). Browsers never draw it and screen readers don't read it twice. It holds only what the saved HTML has: text a post's own script builds in the browser is not in it yet (the publish-time snapshot, next).
 - **Rich-text posts** (Tiptap): rendered with this app's own long-form article typography, under a site-provided header (title, writer avatar + name, date, reading time).
 
 ## Users

@@ -48,6 +48,13 @@
   }
 }
 
+/* The plain copy of a code post for agents and text tools (lib/readerCopy). The browser never
+   draws it once the shadow root is there; this hides it in the moment before, after a
+   client-side navigation, when React has set the HTML but the shadow root isn't attached yet. */
+[data-code-post] > [data-reader-copy] {
+  display: none;
+}
+
 /* ---------- Comments (same colour names as the old app; light values only) ---------- */
 @theme {
   --color-comment-red: #b42318;

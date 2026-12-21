@@ -7,7 +7,10 @@ import { blockSlot, type PublicBlock } from "@/lib/blocks";
 import { runPostScript, scrollToHash, wireAnchorLinks, wireLangSwitch } from "./postRuntime";
 
 type Props = {
-  /** `<template shadowrootmode="open">…</template>`, already sanitized on the server */
+  /**
+   * `<template shadowrootmode="open">…</template>`, already sanitized on the server, and after it
+   * the plain copy for agents (lib/readerCopy), which has a slot of its own and so never shows
+   */
   markup: string;
   /** The post's own script; empty when it has none */
   script: string;
