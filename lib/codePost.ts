@@ -95,8 +95,7 @@ function blockSlots(body: string, blocks: ReadonlyMap<string, PublicBlock>) {
 
 export type CodePostContent = {
   /**
-   * Declarative shadow DOM: the browser renders it before any JavaScript runs. After it, a plain
-   * copy of the story for agents and text tools, which never shows (lib/readerCopy).
+   * The plain copy for text tools, followed by declarative shadow DOM for browsers.
    */
   markup: string;
   /** @property does nothing inside a shadow root, so these rules go in the page. */
@@ -128,7 +127,8 @@ export function prepareCodePost(
   const reader = readerHtml(snapshot, questions) || readerHtml(body, questions);
   return {
     ...shadow,
-    markup: shadow.markup + readerCopySlot(reader),
+    // Put the words before potentially large styles and templates for bounded fetch readers.
+    markup: readerCopySlot(reader) + shadow.markup,
     script: postScript(source),
     readerHtml: reader,
   };

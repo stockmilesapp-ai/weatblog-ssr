@@ -8,8 +8,8 @@ import { runPostScript, scrollToHash, wireAnchorLinks, wireLangSwitch } from "./
 
 type Props = {
   /**
-   * `<template shadowrootmode="open">…</template>`, already sanitized on the server, and after it
-   * the plain copy for agents (lib/readerCopy), which has a slot of its own and so never shows
+   * The public page includes a plain reader copy before the sanitized shadow template.
+   * Its own slot keeps it out of the rendered post (lib/readerCopy).
    */
   markup: string;
   /** The post's own script; empty when it has none */

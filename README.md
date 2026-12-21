@@ -1,4 +1,23 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# WeAtBlog
+
+## Reading posts with fetch
+
+Use a published story URL directly. No browser, sign-in or JavaScript execution on the page is needed.
+
+```js
+const url = "https://weatblog.vercel.app/@veera/post-soqxwh";
+const response = await fetch(url, { headers: { Accept: "text/markdown" } });
+if (!response.ok) throw new Error(`Post returned HTTP ${response.status}`);
+const markdown = await response.text();
+```
+
+Clients that cannot set headers can append `.md` to the story path. Both `@` and `%40` work.
+See [llms.txt](https://weatblog.vercel.app/llms.txt) for the list of stories.
+Ordinary HTML responses include a sanitized copy in `article [data-reader-copy]`.
+For posts that build their text in JavaScript, save or publish in Studio to refresh the snapshot.
+
+Run `npm run test:fetch -- https://weatblog.vercel.app` to check the two published sample stories.
+Omit the URL to test a local server on port 3000 connected to the same public content.
 
 ## Getting Started
 

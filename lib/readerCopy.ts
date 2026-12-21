@@ -63,6 +63,20 @@ export function readerHtml(body: string, questions: ReadonlyMap<string, string> 
   document.querySelectorAll("[lang]").forEach((el) => {
     if (el.previousSibling && el.parentElement && isInline(el)) el.before(" / ");
   });
+  // Removing CSS also removes the gaps between chips, e.g. pronunciation steps
+  // and word meanings. Keep inline prose and code untouched.
+  for (const group of document.querySelectorAll("div")) {
+    const items = [...group.children];
+    if (items.length < 2 || !items.every((item) => item.tagName === "SPAN")) continue;
+    if ([...group.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim())) continue;
+    const numbered = items.every((item, i) =>
+      item.firstChild?.nodeName === "SPAN" && item.firstChild.textContent === String(i + 1),
+    );
+    for (const [i, item] of items.entries()) {
+      if (i) item.before(" · ");
+      if (numbered) item.firstChild!.after(". ");
+    }
+  }
   // Pictures keep their description only; the copy loads nothing
   document.querySelectorAll("img").forEach((img) => {
     if (!img.getAttribute("alt")?.trim()) img.remove();
