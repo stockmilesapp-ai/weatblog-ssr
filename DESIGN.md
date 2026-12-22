@@ -175,7 +175,7 @@ No other shadows anywhere.
 ## Components
 
 ### Site header
-Quiet and always there. Cream, sticky, 56px, a hairline bottom rule, the Pacifico logo in soil linking home, and a small leaf "Story" link on the right.
+Quiet and always there. Cream, sticky, 56px, a hairline bottom rule, the Pacifico logo in soil linking home, and a small leaf "Story" link on the right. At the far right, one 40px Appearance button shows the theme in use (sun in Day, moon in Night, with a small chevron from tablet width) and opens a small menu of System, Day and Night, the current one in leaf with a tick. The menu is a surface panel with a line ring, no shadow. Escape, a tap outside or a choice closes it; arrow keys move between choices. The Studio keeps the three choices side by side in its toolbar.
 
 ### Category pill
 A small white pill with a 1px ring, 12px semibold text, and "Category:" for screen readers only. In story rows: leaf text with a leaf ring at 30%. On home cards: the category's colour for the text and a 6px dot, with a ring of that colour at 35%. A post without a category says "Other".

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Appearance } from "./Appearance";
+import { AppearanceMenu } from "./Appearance";
 
 export function SiteHeader() {
   return (
@@ -9,9 +9,9 @@ export function SiteHeader() {
           <span className="font-logo text-xl text-soil sm:text-2xl">WeAt Blog</span>
           <span className="hidden border-l border-line pl-4 font-editorial text-base text-muted italic md:inline">From Code to Crops</span>
         </Link>
-        <nav aria-label="Site" className="flex items-center gap-3 sm:gap-6">
+        <nav aria-label="Site" className="flex items-center gap-2 sm:gap-5">
           <Link href="/story" className="py-2 text-sm font-semibold text-leaf underline-offset-4 hover:underline">Story</Link>
-          <Appearance />
+          <AppearanceMenu />
         </nav>
       </div>
     </header>
