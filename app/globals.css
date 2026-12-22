@@ -1,33 +1,86 @@
 @import "tailwindcss";
 
-/*
- * WeAtBlog brand: light theme only (no dark mode, no theme switcher).
- * Locked colours: cream #faf6ef, soil #6b4423, leaf #3f7d3a.
- * Contrast on cream: ink 15:1, soil 7.8:1, muted 6:1, leaf 4.6:1 (all WCAG AA for body text).
- */
-@theme {
-  --color-cream: #faf6ef;
-  --color-soil: #6b4423;
-  --color-leaf: #3f7d3a;
-  --color-ink: #1f1a14;
-  --color-muted: #6b5b4a;
-  --color-line: #e6dccb;
-  /* A step deeper than cream, for the one promo space: the Story card after a post. */
-  --color-paper: #f3ecdf;
+/* The public shell, studio and shadow-root posts share these inherited values.
+   The wb prefix keeps them distinct from each author's compiled Tailwind theme. */
+:root {
+  color-scheme: light;
+  --wb-banner: #513421;
+  --wb-teal: #116457;
+  --wb-teal-paper: #e5f1e7;
+  --wb-blue-paper: #e8f0fb;
+  --wb-page: #faf6ef;
+  --wb-surface: #fffcf7;
+  --wb-paper: #f3ecdf;
+  --wb-ink: #211d18;
+  --wb-soil: #6b4423;
+  --wb-leaf: #2e693e;
+  --wb-muted: #675c50;
+  --wb-line: #dcd1bf;
+  --wb-control: #908170;
+  --wb-code: #1c2921;
+  --wb-code-text: #f3f5ed;
+  --wb-category-blue: #345d94;
+  --wb-category-clay: #904c15;
+  --wb-category-violet: #70439b;
+  --color-comment-red: #b42318;
+  --color-comment-saffron: #ad420c;
+  --color-comment-green: #166e36;
+  --color-comment-blue: #1d4ed8;
+  --color-comment-purple: #7e22ce;
+  --color-comment-soil: #7c4a1e;
+}
 
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Telugu", sans-serif;
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --wb-banner: #392b23;
+  --wb-teal: #8edacf;
+  --wb-teal-paper: #1a332d;
+  --wb-blue-paper: #1b2c39;
+  --wb-page: #151b18;
+  --wb-surface: #1e2722;
+  --wb-paper: #253129;
+  --wb-ink: #f2eee4;
+  --wb-soil: #ecc49a;
+  --wb-leaf: #98d7a2;
+  --wb-muted: #b6bfb4;
+  --wb-line: #39463d;
+  --wb-control: #819084;
+  --wb-code: #0d120f;
+  --wb-code-text: #ecefe6;
+  --wb-category-blue: #a7caff;
+  --wb-category-clay: #efb77e;
+  --wb-category-violet: #cdb2ff;
+  --color-comment-red: #ffaba3;
+  --color-comment-saffron: #ffba82;
+  --color-comment-green: #8dddab;
+  --color-comment-blue: #9dcfff;
+  --color-comment-purple: #d9adff;
+  --color-comment-soil: #ecc49a;
+}
+
+@theme inline {
+  --color-page: var(--wb-page);
+  --color-surface: var(--wb-surface);
+  --color-paper: var(--wb-paper);
+  --color-ink: var(--wb-ink);
+  --color-muted: var(--wb-muted);
+  --color-line: var(--wb-line);
+  --color-control: var(--wb-control);
+  --color-leaf: var(--wb-leaf);
+  --color-soil: var(--wb-soil);
+  --color-danger: var(--color-comment-red);
+  --font-editorial: Georgia, "Times New Roman", serif;
   --font-logo: var(--font-pacifico), cursive;
 }
 
-/* In the base layer, so Tailwind utilities (text-soil, etc.) can override these. */
-@layer base {
-  :root {
-    color-scheme: light;
-  }
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Telugu", sans-serif;
+}
 
+@layer base {
   body {
-    background: var(--color-cream);
-    color: var(--color-ink);
+    background: var(--wb-page);
+    color: var(--wb-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
@@ -37,14 +90,14 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-leaf);
+    outline: 2px solid var(--wb-leaf);
     outline-offset: 2px;
   }
 
   /* Selected text in the site's own green instead of the browser's blue. */
   ::selection {
-    background: color-mix(in srgb, var(--color-leaf) 22%, transparent);
-    color: var(--color-ink);
+    background: color-mix(in srgb, var(--wb-leaf) 22%, transparent);
+    color: var(--wb-ink);
   }
 }
 
@@ -53,16 +106,6 @@
    client-side navigation, when React has set the HTML but the shadow root isn't attached yet. */
 [data-code-post] > [data-reader-copy] {
   display: none;
-}
-
-/* ---------- Comments (same colour names as the old app; light values only) ---------- */
-@theme {
-  --color-comment-red: #b42318;
-  --color-comment-saffron: #c2410c;
-  --color-comment-green: #15803d;
-  --color-comment-blue: #1d4ed8;
-  --color-comment-purple: #7e22ce;
-  --color-comment-soil: #7c4a1e;
 }
 
 @layer components {
@@ -78,14 +121,14 @@
   .comment-body ol { margin-block: 0.25rem; }
   .comment-body ul { list-style: disc; padding-inline-start: 1.25rem; }
   .comment-body ol { list-style: decimal; padding-inline-start: 1.25rem; }
-  .comment-body a { color: var(--color-leaf); text-decoration: underline; text-underline-offset: 2px; }
+  .comment-body a { color: var(--wb-leaf); text-decoration: underline; text-underline-offset: 2px; }
   /* Outside link: a small sign that it opens a new tab */
   .comment-body a[target="_blank"]::after { content: " ↗"; font-size: 0.8em; }
   .comment-body:lang(te), .comment-body :lang(te) { line-height: 1.9; }
 
   .tiptap p.is-editor-empty:first-child::before {
     content: attr(data-placeholder);
-    color: var(--color-muted);
+    color: var(--wb-muted);
     float: left;
     pointer-events: none;
     height: 0;

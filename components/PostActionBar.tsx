@@ -64,25 +64,44 @@ export function PostActionBar({
 }) {
   const { liked, count, error, toggle } = useLike(postId, initialLikes);
   const canShare = useCanShare();
+  const progress = useRef<HTMLDivElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     let frame = 0;
+    let lastY = window.scrollY;
+    let readingDown = true;
+    const end = document.getElementById(endId);
+    const article = end?.closest("main")?.querySelector("[data-reading-area]");
     const check = () => {
       frame = 0;
-      const end = document.getElementById(endId);
+      if (article && progress.current) {
+        const rect = article.getBoundingClientRect();
+        const distance = Math.max(1, rect.height - window.innerHeight + 65);
+        const fraction = Math.min(1, Math.max(0, (65 - rect.top) / distance));
+        progress.current.style.transform = `scaleX(${fraction})`;
+      }
+      if (Math.abs(window.scrollY - lastY) > 8) {
+        readingDown = window.scrollY > lastY;
+        lastY = window.scrollY;
+      }
       const endInView = end ? end.getBoundingClientRect().top < window.innerHeight - 40 : false;
-      setShown(window.scrollY > window.innerHeight * 0.8 && !endInView);
+      const focused = actions.current?.matches(":focus-within");
+      if (!focused) setShown(!readingDown && window.scrollY > window.innerHeight * 0.8 && !endInView);
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(check);
     };
+    const observer = new ResizeObserver(onScroll);
+    if (article) observer.observe(article);
     check();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     return () => {
+      observer.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       cancelAnimationFrame(frame);
@@ -114,7 +133,10 @@ export function PostActionBar({
   };
 
   return (
+    <>
+    <div ref={progress} style={{ transform: "scaleX(0)" }} aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-16 z-40 h-0.5 origin-left bg-leaf" />
     <div
+      ref={actions}
       // inert while hidden: no focus or taps on the invisible bar
       inert={!shown}
       className={`pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] transition duration-200 ease-out motion-reduce:transition-none ${
@@ -123,13 +145,13 @@ export function PostActionBar({
     >
       {error && (
         // Already announced by the Like button at the end of the post; shown here to see
-        <p aria-hidden="true" className="pointer-events-auto max-w-sm rounded-lg bg-white px-3 py-1.5 text-center text-sm text-muted ring-1 ring-line">
+        <p aria-hidden="true" className="pointer-events-auto max-w-sm rounded-lg bg-surface px-3 py-1.5 text-center text-sm text-muted ring-1 ring-line">
           {error}
         </p>
       )}
       <nav
         aria-label="Story actions"
-        className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-white p-1 shadow-[0_8px_24px_-12px_rgb(31_26_20/0.25)] ring-1 ring-line"
+        className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-surface p-1 shadow-[0_8px_24px_-12px_rgb(31_26_20/0.25)] ring-1 ring-line"
       >
         {/* The total is read out from the Like button's own count at the end of the post */}
         <BarButton label="Like" pressed={liked} onClick={toggle} describedBy={`likes-${postId}`}>
@@ -170,5 +192,6 @@ export function PostActionBar({
         </BarButton>
       </nav>
     </div>
+    </>
   );
 }

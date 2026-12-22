@@ -130,7 +130,7 @@ export function BlockPanel({ uid, postId, source, onClose, onInsert, onChanged }
   return (
     <aside
       aria-label="Blocks"
-      className="fixed inset-0 z-30 flex flex-col overflow-y-auto border-line bg-cream shadow-lg sm:inset-y-0 sm:right-0 sm:left-auto sm:w-[26rem] sm:border-l"
+      className="fixed inset-0 z-30 flex flex-col overflow-y-auto border-line bg-page shadow-lg sm:inset-y-0 sm:right-0 sm:left-auto sm:w-[26rem] sm:border-l"
     >
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <h2 className="text-lg font-bold text-soil">
@@ -146,7 +146,7 @@ export function BlockPanel({ uid, postId, source, onClose, onInsert, onChanged }
       </div>
 
       {message && (
-        <p role="alert" className="border-b border-line px-4 py-2 text-sm text-[#b42318]">
+        <p role="alert" className="border-b border-line px-4 py-2 text-sm text-danger">
           {message}
         </p>
       )}
@@ -156,12 +156,12 @@ export function BlockPanel({ uid, postId, source, onClose, onInsert, onChanged }
           <button
             type="button"
             onClick={() => setMode({ kind: "new" })}
-            className="h-10 cursor-pointer rounded-full bg-leaf px-5 text-sm font-semibold text-cream hover:bg-leaf/90"
+            className="h-10 cursor-pointer rounded-full bg-leaf px-5 text-sm font-semibold text-page hover:bg-leaf/90"
           >
             New block at the cursor
           </button>
           {failed ? (
-            <p className="text-sm text-[#b42318]">
+            <p className="text-sm text-danger">
               Couldn&apos;t load the blocks.{" "}
               <button type="button" onClick={() => setAttempt((n) => n + 1)} className="cursor-pointer font-semibold underline">
                 Try again
@@ -266,7 +266,7 @@ function BlockList({
                     type="button"
                     disabled={busy}
                     onClick={() => onDelete(block)}
-                    className="cursor-pointer text-[#b42318] underline-offset-4 hover:underline disabled:opacity-60"
+                    className="cursor-pointer text-danger underline-offset-4 hover:underline disabled:opacity-60"
                   >
                     Delete block
                   </button>
@@ -281,7 +281,7 @@ function BlockList({
 }
 
 const field =
-  "w-full rounded-sm border border-line bg-cream px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-leaf focus:outline-none disabled:opacity-70";
+  "w-full rounded-sm border border-line bg-page px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-leaf focus:outline-none disabled:opacity-70";
 
 function BlockForm({
   initial,
@@ -340,7 +340,7 @@ function BlockForm({
               aria-pressed={draft.type === type}
               disabled={editing && draft.type !== type}
               onClick={() => set({ type })}
-              className="cursor-pointer rounded-full border border-leaf px-3 py-1.5 text-sm font-semibold text-leaf aria-pressed:bg-leaf aria-pressed:text-cream disabled:cursor-not-allowed disabled:opacity-40"
+              className="cursor-pointer rounded-full border border-leaf px-3 py-1.5 text-sm font-semibold text-leaf aria-pressed:bg-leaf aria-pressed:text-page disabled:cursor-not-allowed disabled:opacity-40"
             >
               {TYPE_LABELS[type]}
             </button>
@@ -417,7 +417,7 @@ function BlockForm({
       </fieldset>
 
       {problem && (
-        <p role="alert" className="text-sm text-[#b42318]">
+        <p role="alert" className="text-sm text-danger">
           {problem}
         </p>
       )}
@@ -427,7 +427,7 @@ function BlockForm({
           <button
             type="submit"
             disabled={busy}
-            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-leaf px-5 text-sm font-semibold text-cream hover:bg-leaf/90 disabled:opacity-60"
+            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-leaf px-5 text-sm font-semibold text-page hover:bg-leaf/90 disabled:opacity-60"
           >
             {busy && <SpinnerIcon />} {editing ? "Save block" : "Create and insert"}
           </button>

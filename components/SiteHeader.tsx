@@ -1,27 +1,18 @@
 import Link from "next/link";
+import { Appearance } from "./Appearance";
 
-/**
- * One header for every reader page: the logo, linking home, and the Story link beside it, as in
- * the old app. Sticky, so code-post "#section" links can leave room for it (the old app looks for
- * header.sticky).
- */
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-10 border-b border-line bg-cream">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
-        <Link
-          href="/"
-          className="font-logo text-xl tracking-[1px] text-soil no-underline"
-          aria-label="WeAtBlog home"
-        >
-          WeAt Blog
+    <header className="sticky top-0 z-30 border-b border-line bg-surface">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-5">
+        <Link href="/" className="flex shrink-0 items-center gap-4" aria-label="WeAtBlog home">
+          <span className="font-logo text-xl text-soil sm:text-2xl">WeAt Blog</span>
+          <span className="hidden border-l border-line pl-4 font-editorial text-base text-muted italic md:inline">From Code to Crops</span>
         </Link>
-        <Link
-          href="/story"
-          className="inline-flex h-8 items-center rounded-full border border-line bg-white/60 px-3.5 text-sm font-semibold text-soil no-underline hover:border-leaf hover:text-leaf"
-        >
-          Story
-        </Link>
+        <nav aria-label="Site" className="flex items-center gap-3 sm:gap-6">
+          <Link href="/story" className="py-2 text-sm font-semibold text-leaf underline-offset-4 hover:underline">Story</Link>
+          <Appearance />
+        </nav>
       </div>
     </header>
   );

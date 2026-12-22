@@ -140,7 +140,7 @@ export default function CommentsAdminList({ viewer }: { viewer: Viewer }) {
             id="comment-post"
             value={active ?? ""}
             onChange={(e) => choose(e.target.value)}
-            className="h-10 max-w-full min-w-0 flex-1 rounded-sm border border-line bg-white px-3 text-sm text-ink sm:max-w-md"
+            className="h-10 max-w-full min-w-0 flex-1 rounded-sm border border-line bg-surface px-3 text-sm text-ink sm:max-w-md"
           >
             <option value="">All posts ({comments.length})</option>
             {posts
@@ -155,7 +155,7 @@ export default function CommentsAdminList({ viewer }: { viewer: Viewer }) {
       )}
 
       {problem && (
-        <p role="alert" className="mt-4 text-sm text-[#b42318]">
+        <p role="alert" className="mt-4 text-sm text-danger">
           {problem}
         </p>
       )}
@@ -253,7 +253,7 @@ function AdminComment(props: {
             type="button"
             onClick={props.onDelete}
             disabled={props.deleting}
-            className="inline-flex cursor-pointer items-center gap-1.5 py-1.5 text-sm font-semibold text-muted hover:text-[#b42318] disabled:cursor-wait disabled:opacity-60"
+            className="inline-flex cursor-pointer items-center gap-1.5 py-1.5 text-sm font-semibold text-muted hover:text-danger disabled:cursor-wait disabled:opacity-60"
           >
             {props.deleting ? <SpinnerIcon /> : <TrashIcon />}
             Delete<span className="sr-only"> comment by {name}</span>

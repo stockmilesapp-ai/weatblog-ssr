@@ -34,6 +34,7 @@ export type PostCard = {
   /** Title is mostly Telugu */
   telugu: boolean;
   excerpt: string;
+  coverImageId: string | null;
   minutes: number;
   publishedAt: string | null;
   /** The post's one category ("farming"), or null when it has none */
@@ -71,6 +72,7 @@ function toCard({ id, data }: Doc): PostCard {
     title,
     telugu: isTelugu(title),
     excerpt: text(data.excerpt),
+    coverImageId: /^[A-Za-z0-9]{20}$/.test(text(data.coverImageId)) ? text(data.coverImageId) : null,
     minutes: Math.max(1, Number(data.readingMinutes) || 1),
     publishedAt: text(data.publishedAt) || null,
     category: toCategory(text(data.category)),

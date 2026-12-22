@@ -157,7 +157,7 @@ export function StoryControls({
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <div className="flex w-full items-baseline justify-between gap-3 sm:w-auto sm:justify-start">
-        <h2 id="all-stories" className="text-xl font-bold text-soil">
+        <h2 id="all-stories" className="font-editorial text-[1.6rem] leading-tight text-ink">
           All stories
         </h2>
         <p className="text-sm text-muted" aria-live="polite">
@@ -166,7 +166,7 @@ export function StoryControls({
       </div>
       <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
         <CategorySelect options={options} selected={selected} onChange={(next) => onCategories?.(next)} />
-        <label className="relative flex h-10 min-w-0 items-center rounded-lg bg-white text-sm font-semibold text-soil ring-1 ring-line transition-colors hover:ring-leaf has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-leaf">
+        <label className="relative flex h-10 min-w-0 items-center rounded-lg bg-surface text-sm font-semibold text-soil ring-1 ring-line transition-colors hover:ring-leaf has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-leaf">
           {/* "Sort:" is shown from tablet width; phones have room for the choice only */}
           <span className="pointer-events-none hidden pl-3.5 text-muted sm:inline">Sort:</span>
           <select

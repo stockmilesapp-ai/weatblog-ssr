@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { loadImageUrl } from "@/lib/client/studioImages";
 import { BLOCK_TAG, PLACEHOLDER_ID, TYPE_LABELS, type Block } from "@/lib/blocks";
 import { shadowMarkup } from "@/lib/codePostShell";
+import type { Theme } from "@/lib/theme";
 import type { BuiltPost } from "@/lib/studio/buildPost";
 import { isFromPreview, type PreviewContent, type ToPreview } from "./previewMessages";
 
@@ -16,9 +17,9 @@ const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 // Inline styles: the post's own CSS only has the Tailwind classes its code uses
-const CARD = "margin:1.5rem 0;padding:1.25rem;border:1px solid #e4dccb;border-radius:12px;background:#fffdf8;font-family:system-ui,sans-serif;color:#2b2118";
-const NOTE = "margin:0 0 .5rem;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7a6a58";
-const OPTION = "display:block;width:100%;margin:.5rem 0 0;padding:.6rem .9rem;border:1px solid #c9bda8;border-radius:999px;background:#fff;color:#7a6a58;font-size:15px;text-align:left";
+const CARD = "margin:1.5rem 0;padding:1.25rem;border:1px solid var(--wb-line);border-radius:12px;background:var(--wb-surface);font-family:system-ui,sans-serif;color:var(--wb-ink)";
+const NOTE = "margin:0 0 .5rem;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--wb-muted)";
+const OPTION = "display:block;width:100%;margin:.5rem 0 0;padding:.6rem .9rem;border:1px solid var(--wb-control);border-radius:999px;background:var(--wb-surface);color:var(--wb-muted);font-size:15px;text-align:left";
 
 /**
  * A block in the studio preview: the question and its options, not answerable. Readers get the
@@ -29,18 +30,18 @@ function blockCard(id: string, block: Block | null | undefined, tag: string): st
     const raw = /data-question\s*=\s*"([^"]*)"/i.exec(tag)?.[1] ?? "";
     // The attribute arrives entity-encoded: decode it, then escape it once for the card
     const question = escapeHtml(new DOMParser().parseFromString(`<p>${raw}</p>`, "text/html").body.textContent ?? "");
-    return `<div style="${CARD};border-style:dashed"><p style="${NOTE}">Block not created yet</p><p style="margin:0;font-weight:600">${question}</p><p style="margin:.5rem 0 0;font-size:14px;color:#7a6a58">Use “Create blocks” in the toolbar.</p></div>`;
+    return `<div style="${CARD};border-style:dashed"><p style="${NOTE}">Block not created yet</p><p style="margin:0;font-weight:600">${question}</p><p style="margin:.5rem 0 0;font-size:14px;color:var(--wb-muted)">Use “Create blocks” in the toolbar.</p></div>`;
   }
   if (block === undefined) return `<div style="${CARD}"><p style="${NOTE}">Loading block…</p></div>`;
   if (block === null) {
-    return `<div style="${CARD};border-color:#b42318"><p style="${NOTE};color:#b42318">Block not found</p><p style="margin:0;font-size:14px">This block was deleted, or it belongs to someone else.</p></div>`;
+    return `<div style="${CARD};border-color:var(--color-comment-red)"><p style="${NOTE};color:var(--color-comment-red)">Block not found</p><p style="margin:0;font-size:14px">This block was deleted, or it belongs to someone else.</p></div>`;
   }
   const answers =
     block.type === "question"
       ? `<div style="${OPTION};border-radius:8px;min-height:4rem">Readers write their answer here</div>`
       : block.options.map((o) => `<div style="${OPTION}">${escapeHtml(o)}</div>`).join("");
   const kind = `${TYPE_LABELS[block.type]}${block.multiple ? " · pick any" : ""}${block.open ? "" : " · closed"}`;
-  return `<div style="${CARD}"><p style="${NOTE}">${kind}</p><p style="margin:0;font-size:18px;font-weight:600">${escapeHtml(block.question)}</p>${answers}<p style="margin:.75rem 0 0;font-size:13px;color:#7a6a58">Preview only. Readers can answer once blocks go live.</p></div>`;
+  return `<div style="${CARD}"><p style="${NOTE}">${kind}</p><p style="margin:0;font-size:18px;font-weight:600">${escapeHtml(block.question)}</p>${answers}<p style="margin:.75rem 0 0;font-size:13px;color:var(--wb-muted)">Preview only. Readers can answer once blocks go live.</p></div>`;
 }
 
 /**
@@ -67,10 +68,12 @@ function toContent(
 export function PreviewFrame({
   built,
   width,
+  theme,
   blocks,
 }: {
   built: BuiltPost | null;
   width: PreviewWidth;
+  theme: Theme;
   /** The post's blocks by id; null when one can't be read */
   blocks: ReadonlyMap<string, Block | null>;
 }) {
@@ -118,14 +121,28 @@ export function PreviewFrame({
     send();
   }, [built, urls, blocks]);
 
+  // The same-origin preview has its own root. Changing the palette must not
+  // reload the iframe, rerun the author's script or update localStorage.
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    const paint = () => {
+      const root = frame.contentDocument?.documentElement;
+      if (root) root.dataset.theme = theme;
+    };
+    paint();
+    frame.addEventListener("load", paint);
+    return () => frame.removeEventListener("load", paint);
+  }, [theme]);
+
   const px = WIDTHS[width];
   return (
-    <div className="flex h-full justify-center overflow-auto bg-line/40">
+    <div className="flex h-full justify-center-safe overflow-auto bg-line/40">
       <iframe
         ref={frameRef}
         src="/studio-preview"
         title="Post preview"
-        className="h-full shrink-0 border-0 bg-cream"
+        className="h-full shrink-0 border-0 bg-page"
         style={{ width: px ? `${px}px` : "100%" }}
       />
     </div>

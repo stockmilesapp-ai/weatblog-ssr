@@ -34,8 +34,10 @@ for (const { slug, passages, skills } of stories) {
   const html = await get(path, null, "text/html");
   const doc = new JSDOM(html.text).window.document;
   const copy = doc.querySelector("article [data-reader-copy]");
+  assert.ok(doc.querySelector("script#weat-appearance"), "Missing early theme initialization");
   assert.ok(copy, "Missing server-rendered text");
   assert.ok(copy.nextElementSibling?.matches('template[shadowrootmode="open"]'));
+  assert.match(copy.nextElementSibling.content.textContent, /--wb-page/, "Missing reader theme");
   assert.equal(doc.querySelector('link[rel="alternate"][type="text/markdown"]')?.href, new URL(path + ".md", base).href);
 
   const md = await get(path, "text/markdown", "text/markdown");

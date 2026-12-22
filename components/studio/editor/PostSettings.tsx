@@ -23,7 +23,7 @@ type Props = {
 };
 
 const field =
-  "rounded-sm border border-line bg-cream px-3 py-1.5 text-sm text-ink placeholder:text-muted focus:border-leaf focus:outline-none";
+  "rounded-sm border border-line bg-page px-3 py-1.5 text-sm text-ink placeholder:text-muted focus:border-leaf focus:outline-none";
 
 /** The post's title, category, topics and comments setting, above the editor */
 export function PostSettings({ value, onChange, fromHtml, disabled = false }: Props) {

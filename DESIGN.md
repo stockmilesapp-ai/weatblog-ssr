@@ -5,14 +5,14 @@ colors:
   cream: "#faf6ef"
   paper: "#f3ecdf"
   soil: "#6b4423"
-  leaf: "#3f7d3a"
+  leaf: "#2e693e"
   ink: "#1f1a14"
   muted: "#6b5b4a"
   line: "#e6dccb"
-  category-1: "#3f7d3a"
-  category-2: "#3b6fb0"
-  category-3: "#a35a1a"
-  category-4: "#7a52b3"
+  category-1: "#2e693e"
+  category-2: "#345d94"
+  category-3: "#904c15"
+  category-4: "#70439b"
 typography:
   logo:
     fontFamily: "Pacifico, cursive"
@@ -98,7 +98,7 @@ The app owns only the frame. Code posts bring their own design and render untouc
 
 **Story lists are the exception.** The home page shows stories as a grid of white cards in mixed sizes, like a magazine page without photos, with a category filter and a sort order above them; "More from {writer}" under a post and the writer page use the same cards, all one size. Each category has its own colour. Everything else stays flat and ruled.
 
-Rejected on purpose: startup gloss (gradients, glossy cards, glass), dark mode, web fonts beyond the logo, and eyebrow labels over headings.
+Rejected on purpose: startup gloss (gradients, glossy cards, glass), web fonts beyond the logo, and eyebrow labels over headings.
 
 **Key Characteristics:**
 - Flat cream ground. Reading pages are one column, at most 48rem wide; the home page and writer page grids are up to 72rem.
@@ -109,10 +109,10 @@ Rejected on purpose: startup gloss (gradients, glossy cards, glass), dark mode, 
 - No ads and no promos. The platform's story is reached from the Story pill beside the logo.
 
 ## Colors
-Earth tones from the field: cream paper, soil brown, leaf green, and a warm near-black ink. Light theme only.
+Earth tones from the field: cream paper, soil brown, leaf green, and a warm near-black ink. Day uses cream paper. Night uses forest charcoal (#151b18), warm ink (#f2eee4) and leaf (#98d7a2).
 
 ### Primary
-- **Leaf** (#3f7d3a): links, story titles, the focus ring, text selection tint. Everything a reader can tap, and nothing else.
+- **Leaf** (#2e693e): links, story titles, the focus ring, text selection tint. Everything a reader can tap, and nothing else.
 
 ### Secondary
 - **Soil** (#6b4423): page and section headings, the logo, and the stronger rules under page headers (soil at 20% opacity).
@@ -126,8 +126,8 @@ Earth tones from the field: cream paper, soil brown, leaf green, and a warm near
 - **White** (#ffffff): story cards, category pills and the home page controls, so they sit just above the cream.
 
 ### Category colours
-Identity colours for categories, used for the pill's text and dot, the dot in the filter, the feature card's 7% tint and its faint background word. Checked with the dataviz palette validator on white: lightness, chroma, colour-blind separation and 3:1 contrast all pass, and as pill text each passes 4.5:1 (4.99 to 5.70).
-- **Category 1, leaf** (#3f7d3a), **Category 2, blue** (#3b6fb0), **Category 3, clay** (#a35a1a), **Category 4, violet** (#7a52b3), in this fixed order.
+Category accents adapt to each theme. Use the CSS variables in app/globals.css.
+- **Category 1, leaf** (#2e693e), **Category 2, blue** (#345d94), **Category 3, clay** (#904c15), **Category 4, violet** (#70439b), in this fixed order.
 - A category gets the next colour by when it was first used (its oldest post), so a new category never repaints the existing ones, and filtering or sorting never changes a colour (`lib/categoryColors.ts`).
 - A fifth category, and posts without one ("Other"), use **muted** (#6b5b4a). Never generate a new hue.
 
@@ -224,7 +224,7 @@ Keyboard focus is a 2px leaf outline with a 2px offset on every focusable elemen
 ## Do's and Don'ts
 
 ### Do:
-- **Do** use leaf (#3f7d3a) only for things a reader can tap.
+- **Do** use leaf (#2e693e) only for things a reader can tap.
 - **Do** separate rows with line (#e6dccb) hairlines and page headers with soil at 20%.
 - **Do** give Telugu titles line height 1.5.
 - **Do** keep tap targets at least 24px tall.
@@ -238,5 +238,5 @@ Keyboard focus is a 2px leaf outline with a 2px offset on every focusable elemen
 - **Don't** show view counts to readers.
 - **Don't** load any web font other than the Pacifico logo.
 - **Don't** put an eyebrow label above a heading.
-- **Don't** add a dark mode or theme switcher.
+- **Do** check both Day and Night on desktop and mobile, including the Studio preview.
 - **Don't** link to pages that don't exist yet from the header or footer.

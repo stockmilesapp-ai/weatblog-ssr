@@ -56,7 +56,7 @@ function PostList({ viewer }: { viewer: Viewer }) {
         <h1 className="text-2xl font-bold text-soil">Your posts</h1>
         <Link
           href="/studio/posts/new"
-          className="inline-flex h-10 items-center rounded-full bg-leaf px-5 text-sm font-semibold text-cream no-underline hover:bg-leaf/90"
+          className="inline-flex h-10 items-center rounded-full bg-leaf px-5 text-sm font-semibold text-page no-underline hover:bg-leaf/90"
         >
           New post
         </Link>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { Appearance } from "@/components/Appearance";
 import { usePathname } from "next/navigation";
 import { Avatar } from "@/components/comments/Avatar";
 import { GoogleG, SpinnerIcon } from "@/components/comments/icons";
@@ -58,21 +59,22 @@ export function StudioGate({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <header className="sticky top-0 z-10 border-b border-line bg-cream">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4">
-          <p className="flex items-baseline gap-3">
-            <Link href="/" className="font-logo text-xl tracking-[1px] text-soil no-underline" aria-label="WeAtBlog home">
+      <header className="sticky top-0 z-10 border-b border-line bg-surface">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:px-5">
+          <p className="flex shrink-0 items-baseline gap-3">
+            <Link href="/" className="font-logo text-base sm:text-xl text-soil no-underline" aria-label="WeAtBlog home">
               WeAt Blog
             </Link>
-            <span className="text-sm font-semibold text-muted">Studio</span>
+            <span className="hidden text-sm font-semibold text-muted sm:inline">Studio</span>
           </p>
+          <div className="ml-auto"><Appearance compact /></div>
           {viewer && (
-            <div className="flex items-center gap-3">
-              <Avatar name={viewer.name ?? ""} photo={viewer.photo} size="size-7" />
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="hidden sm:block"><Avatar name={viewer.name ?? ""} photo={viewer.photo} size="size-7" /></span>
               <button
                 type="button"
                 onClick={() => void signOut()}
-                className="inline-block cursor-pointer py-1 text-sm font-semibold text-leaf underline-offset-4 hover:underline"
+                className="inline-block shrink-0 cursor-pointer py-1 text-xs sm:text-sm font-semibold text-leaf underline-offset-4 hover:underline"
               >
                 Sign out
               </button>
@@ -121,7 +123,7 @@ function StudioNav({ admin }: { admin: boolean }) {
                 aria-current={current ? "page" : undefined}
                 className={`block px-3 py-3 text-sm font-semibold no-underline md:rounded-sm md:py-2 ${
                   current
-                    ? "text-leaf max-md:shadow-[inset_0_-2px_0_var(--color-leaf)] md:bg-leaf/10"
+                    ? "text-leaf max-md:shadow-[inset_0_-2px_0_var(--wb-leaf)] md:bg-leaf/10"
                     : "text-ink/75 hover:text-leaf md:hover:bg-line/40"
                 }`}
               >
@@ -160,7 +162,7 @@ function SignInCard() {
         Continue with Google
       </button>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-[#b42318]">
+        <p role="alert" className="mt-3 text-sm text-danger">
           {error}
         </p>
       )}
@@ -189,13 +191,13 @@ function RequestWriter() {
         type="button"
         onClick={() => void send()}
         disabled={state === "sending"}
-        className="mt-6 inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-leaf px-5 text-sm font-semibold text-cream hover:bg-leaf/90 disabled:cursor-wait disabled:opacity-70"
+        className="mt-6 inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-leaf px-5 text-sm font-semibold text-page hover:bg-leaf/90 disabled:cursor-wait disabled:opacity-70"
       >
         {state === "sending" && <SpinnerIcon />}
         Request to become a writer
       </button>
       {state === "failed" && (
-        <p role="alert" className="mt-3 text-sm text-[#b42318]">
+        <p role="alert" className="mt-3 text-sm text-danger">
           Couldn&apos;t send the request. Please try again.
         </p>
       )}

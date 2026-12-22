@@ -149,7 +149,7 @@ function Ready({
       ) : full ? (
         <Notice>Comments are full for this post ({MAX_COMMENTS}).</Notice>
       ) : status === "loading" ? null : !viewer ? (
-        <div className="flex flex-col items-start gap-2 rounded-xl border border-line bg-white/60 p-4">
+        <div className="flex flex-col items-start gap-2 rounded-xl border border-line bg-surface/60 p-4">
           <p className="text-sm text-muted">Sign in with Google to join the conversation.</p>
           <button
             type="button"
@@ -161,7 +161,7 @@ function Ready({
             Continue with Google to comment
           </button>
           {error && (
-            <p role="alert" className="text-sm text-[#b42318]">
+            <p role="alert" className="text-sm text-danger">
               {error}
             </p>
           )}
@@ -246,7 +246,7 @@ function CommentItem({ comment, canDelete, onDelete }: { comment: PostComment; c
               onClick={onDelete}
               aria-label="Delete comment"
               title="Delete comment"
-              className="ms-auto inline-flex size-9 cursor-pointer items-center justify-center rounded text-muted hover:bg-line/50 hover:text-[#b42318]"
+              className="ms-auto inline-flex size-9 cursor-pointer items-center justify-center rounded text-muted hover:bg-line/50 hover:text-danger"
             >
               <TrashIcon />
             </button>
@@ -281,7 +281,7 @@ class EditorBoundary extends Component<{ children: ReactNode }, { failed: boolea
 }
 
 function Notice({ children }: { children: ReactNode }) {
-  return <p className="rounded-xl border border-line bg-white/60 px-4 py-3 text-sm text-muted">{children}</p>;
+  return <p className="rounded-xl border border-line bg-surface/60 px-4 py-3 text-sm text-muted">{children}</p>;
 }
 
 function PrivacyNote() {

@@ -151,7 +151,7 @@ export default function CommentEditor({ draftKey, disabled, onSubmit, footer }: 
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="rounded-xl border border-line bg-white focus-within:border-leaf">
+      <div className="rounded-xl border border-line bg-surface focus-within:border-leaf">
         <Toolbar editor={editor} links={state?.links ?? 0} />
         <EditorContent editor={editor} />
         <p className="px-3 pb-2 text-end text-xs text-muted" aria-live="polite">
@@ -159,7 +159,7 @@ export default function CommentEditor({ draftKey, disabled, onSubmit, footer }: 
         </p>
       </div>
       {error && (
-        <p role="alert" className="text-sm text-[#b42318]">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
@@ -169,7 +169,7 @@ export default function CommentEditor({ draftKey, disabled, onSubmit, footer }: 
           type="button"
           onClick={submit}
           disabled={disabled || sending || (state?.empty ?? true)}
-          className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-leaf px-5 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-leaf px-5 text-sm font-semibold text-page hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {sending && <SpinnerIcon />}
           {sending ? "Posting…" : "Post comment"}
@@ -188,7 +188,7 @@ function countLinks(editor: Editor) {
 }
 
 const toolButton =
-  "inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-cream hover:text-ink aria-pressed:bg-cream aria-pressed:text-leaf disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-page hover:text-ink aria-pressed:bg-page aria-pressed:text-leaf disabled:cursor-not-allowed disabled:opacity-40";
 
 function Toolbar({ editor, links }: { editor: Editor; links: number }) {
   const active = useEditorState({
@@ -268,7 +268,7 @@ function Toolbar({ editor, links }: { editor: Editor; links: number }) {
       {panel === "link" && <LinkPanel editor={editor} onDone={() => setPanel(null)} />}
 
       {panel === "color" && (
-        <div className="absolute start-1 top-full z-20 mt-1 flex items-center gap-1 rounded-lg border border-line bg-white p-2 shadow-lg">
+        <div className="absolute start-1 top-full z-20 mt-1 flex items-center gap-1 rounded-lg border border-line bg-surface p-2 shadow-lg">
           {COMMENT_COLORS.map((color) => (
             <button
               key={color}
@@ -290,7 +290,7 @@ function Toolbar({ editor, links }: { editor: Editor; links: number }) {
               chain().unsetMark("commentColor").run();
               setPanel(null);
             }}
-            className="ms-1 cursor-pointer rounded-md px-2 py-1 text-xs text-muted hover:bg-cream hover:text-ink"
+            className="ms-1 cursor-pointer rounded-md px-2 py-1 text-xs text-muted hover:bg-page hover:text-ink"
           >
             No color
           </button>
@@ -298,14 +298,14 @@ function Toolbar({ editor, links }: { editor: Editor; links: number }) {
       )}
 
       {panel === "emoji" && (
-        <div className="absolute end-1 top-full z-20 mt-1 w-64 rounded-lg border border-line bg-white p-2 shadow-lg">
+        <div className="absolute end-1 top-full z-20 mt-1 w-64 rounded-lg border border-line bg-surface p-2 shadow-lg">
           <div className="grid grid-cols-7 gap-1">
             {EMOJIS.map((emoji) => (
               <button
                 key={emoji}
                 type="button"
                 onClick={() => chain().insertContent(emoji).run()}
-                className="flex size-8 cursor-pointer items-center justify-center rounded-md text-xl hover:bg-cream"
+                className="flex size-8 cursor-pointer items-center justify-center rounded-md text-xl hover:bg-page"
                 aria-label={`Insert ${emoji}`}
               >
                 {emoji}
@@ -346,7 +346,7 @@ function LinkPanel({ editor, onDone }: { editor: Editor; onDone: () => void }) {
   }
 
   return (
-    <div className="absolute start-1 top-full z-20 mt-1 w-[min(20rem,calc(100vw-3rem))] rounded-lg border border-line bg-white p-2 shadow-lg">
+    <div className="absolute start-1 top-full z-20 mt-1 w-[min(20rem,calc(100vw-3rem))] rounded-lg border border-line bg-surface p-2 shadow-lg">
       <div className="flex gap-2">
         <input
           autoFocus
@@ -365,9 +365,9 @@ function LinkPanel({ editor, onDone }: { editor: Editor; onDone: () => void }) {
             if (e.key === "Escape") onDone();
           }}
           aria-label="Link address"
-          className="min-w-0 flex-1 rounded-md border border-line bg-cream px-2 py-1.5 text-sm text-ink focus:border-leaf focus:outline-none"
+          className="min-w-0 flex-1 rounded-md border border-line bg-page px-2 py-1.5 text-sm text-ink focus:border-leaf focus:outline-none"
         />
-        <button type="button" onClick={apply} className="cursor-pointer rounded-md bg-leaf px-3 text-sm font-semibold text-white">
+        <button type="button" onClick={apply} className="cursor-pointer rounded-md bg-leaf px-3 text-sm font-semibold text-page">
           {current ? "Update" : "Add"}
         </button>
       </div>
@@ -383,7 +383,7 @@ function LinkPanel({ editor, onDone }: { editor: Editor; onDone: () => void }) {
           Remove link
         </button>
       )}
-      {problem && <p className="mt-1 text-xs text-[#b42318]">{problem}</p>}
+      {problem && <p className="mt-1 text-xs text-danger">{problem}</p>}
     </div>
   );
 }

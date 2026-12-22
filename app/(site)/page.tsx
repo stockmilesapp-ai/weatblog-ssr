@@ -37,7 +37,7 @@ export default async function HomePage() {
   );
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-16">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-12 sm:px-5 sm:pt-7">
       {/* The stories start right under the header; the page's main heading is for screen readers
           and search engines only. The tagline is in the footer and the share preview. */}
       <h1 className="sr-only">WeAtBlog: From Code to Crops</h1>

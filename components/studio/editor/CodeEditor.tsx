@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import MonacoEditor, { type OnMount } from "@monaco-editor/react";
+import { useTheme } from "@/components/Appearance";
 import { monaco, setupMonaco } from "./monacoSetup";
 
 type Props = {
@@ -18,6 +19,7 @@ export type CodeEditorInstance = Parameters<OnMount>[0];
 /** A VS Code-like HTML editor: Emmet, Tailwind class suggestions, a class's CSS on hover */
 export function CodeEditor({ value, onChange, onSave, onReady }: Props) {
   // The newest onSave, without re-adding the action on every render
+  const theme = useTheme();
   const saveRef = useRef(onSave);
   useEffect(() => {
     saveRef.current = onSave;
@@ -37,7 +39,7 @@ export function CodeEditor({ value, onChange, onSave, onReady }: Props) {
     <MonacoEditor
       language="html"
       value={value}
-      theme="vs"
+      theme={theme === "night" ? "vs-dark" : "vs"}
       beforeMount={() => setupMonaco()}
       onMount={handleMount}
       onChange={(next) => onChange(next ?? "")}

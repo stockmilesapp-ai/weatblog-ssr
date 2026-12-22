@@ -1,11 +1,8 @@
-// Category colours for story cards. Checked with the dataviz palette validator on white (lightness,
-// chroma, colour-blind separation, 3:1 contrast), in this order: leaf, blue, clay, violet. Each
-// category keeps its colour whatever is filtered or sorted, so colour never follows a card's rank.
-// The category name is always written next to the colour, so colour is never the only cue.
-const COLOURS = ["#3f7d3a", "#3b6fb0", "#a35a1a", "#7a52b3"] as const;
+// Keep each category assigned to the same palette slot in either theme.
+const COLOURS = ["var(--wb-leaf)", "var(--wb-category-blue)", "var(--wb-category-clay)", "var(--wb-category-violet)"] as const;
 
 /** For a fifth category and beyond, and posts with none: the site's muted brown, not a new hue */
-export const OTHER_COLOUR = "#6b5b4a";
+export const OTHER_COLOUR = "var(--wb-muted)";
 
 export type CategoryColours = Record<string, string>;
 

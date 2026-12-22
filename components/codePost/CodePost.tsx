@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BlockCard } from "@/components/blocks/BlockCard";
 import { blockSlot, type PublicBlock } from "@/lib/blocks";
+import { enhanceReading } from "./reading";
 import { runPostScript, scrollToHash, wireAnchorLinks, wireLangSwitch } from "./postRuntime";
 
 type Props = {
@@ -12,6 +13,7 @@ type Props = {
    * Its own slot keeps it out of the rendered post (lib/readerCopy).
    */
   markup: string;
+  snapshot?: boolean;
   /** The post's own script; empty when it has none */
   script: string;
   /** The questions in the post: each card fills its <slot> in the shadow root */
@@ -26,7 +28,7 @@ type Props = {
  *
  * Give it key={post.id}: a new post needs a new host element.
  */
-export function CodePost({ markup, script, blocks = [] }: Props) {
+export function CodePost({ markup, script, snapshot, blocks = [] }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [slots, setSlots] = useState<{ block: PublicBlock; el: HTMLElement }[]>([]);
 
@@ -72,8 +74,9 @@ export function CodePost({ markup, script, blocks = [] }: Props) {
       host.dataset.ran = "1";
       runPostScript(script, root);
     }
+    if (!snapshot) cleanups.push(enhanceReading(root));
     return () => cleanups.forEach((cleanup) => cleanup());
-  }, [script]);
+  }, [script, snapshot]);
 
   // suppressHydrationWarning: the browser has moved the template into a shadow root, so the
   // light DOM no longer matches the server HTML, and that is expected.

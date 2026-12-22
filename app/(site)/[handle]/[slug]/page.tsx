@@ -12,7 +12,7 @@ import { categoryColours } from "@/lib/categoryColors";
 import { getLikeCounts, getPostPage, getRecentPosts, listPostParams, parseHandle, type PostPage as PostData } from "@/lib/posts";
 import { postViewCounts } from "@/lib/server/trafficStore";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
-import { cardStats } from "@/lib/text";
+import { cardStats, formatDate } from "@/lib/text";
 
 // The page reads the URL to find the post, so it may wait for the data. Without this,
 // Netlify's on-request prerender of a post not built ahead of time fails with a blank 500.
@@ -104,18 +104,19 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
   return (
     <main className="flex-1">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: articleJsonLd(page) }} />
-      <nav aria-label="Breadcrumb" className="mx-auto max-w-3xl px-4 py-3">
+      <nav aria-label="Breadcrumb" className="mx-auto flex max-w-[44rem] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pt-4 text-sm">
         <Link
           href={`/@${writer.handle}`}
           className="inline-block py-1 text-sm font-semibold text-leaf underline-offset-4 hover:underline"
         >
-          ← All stories by {writer.name}
+          ← {writer.name}
         </Link>
+        <span className="text-muted">{formatDate(post.publishedAt)} · {post.minutes} min read</span>
       </nav>
 
       {/* The writer's own design, full width, with its own title: no site title header.
           overflow-x-clip: nothing wide inside the post can make the page scroll sideways. */}
-      <article className="overflow-x-clip">
+      <article data-reading-area="" className="overflow-x-clip">
         {/* @property does nothing inside a shadow root; registered on the page it reaches the post. */}
         {content.propertyCss && <style>{content.propertyCss}</style>}
         <CodePost key={post.id} markup={content.markup} script={content.script} blocks={page.blocks} />
@@ -126,7 +127,7 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
       {/* Floats while the post is read; steps aside when the row above comments is in view */}
       <PostActionBar postId={post.id} initialLikes={likes} url={shareUrl} title={post.title} endId="post-actions" />
 
-      <div className="mx-auto max-w-3xl px-4 pb-16">
+      <div className="mx-auto max-w-[44rem] px-4 pb-16">
         {/* Like, share and comments first, while the post is fresh. Small top margin: the
             writer's design already ends with its own bottom padding. */}
         <div className="mt-2 flex flex-col gap-4 border-t border-line pt-6">

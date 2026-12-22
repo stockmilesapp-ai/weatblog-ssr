@@ -3,6 +3,7 @@
 export type PreviewContent = {
   /** Declarative shadow DOM markup, as the reader page gets it */
   markup: string;
+  snapshot?: boolean;
   propertyCss: string;
   script: string;
 };

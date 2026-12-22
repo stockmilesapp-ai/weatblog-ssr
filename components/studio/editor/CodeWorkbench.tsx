@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SpinnerIcon } from "@/components/comments/icons";
@@ -12,6 +12,8 @@ import { formatDate } from "@/lib/text";
 import { checkImageFiles, uploadImage, type UploadedImage } from "@/lib/client/studioImages";
 import { parseSource } from "@/lib/studio/customHtml";
 import { CODE_AI_PROMPT } from "@/lib/studio/codeTemplates";
+import { useTheme } from "@/components/Appearance";
+import type { Theme } from "@/lib/theme";
 import { CodeEditor, type CodeEditorInstance } from "./CodeEditor";
 import { PostSettings, type Settings } from "./PostSettings";
 import { BlockPanel } from "@/components/studio/blocks/BlockPanel";
@@ -109,6 +111,9 @@ export function CodeWorkbench({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: "error" | "note"; text: string } | null>(null);
   const [failed, setFailed] = useState(false);
+  const appearance = useTheme();
+  const [previewTheme, setPreviewTheme] = useState<Theme | null>(null);
+  const moreId = useId();
   const [view, setView] = useState<View>("split");
   const [width, setWidth] = useState<PreviewWidth>("full");
   const savingRef = useRef(false);
@@ -412,7 +417,7 @@ export function CodeWorkbench({
   const warnings = built?.warnings ?? [];
 
   return (
-    <div data-studio-wide="" className="flex h-[calc(100dvh-3.5rem)] flex-col">
+    <div data-studio-wide="" className="flex h-[calc(100dvh-3.5rem)] flex-col overflow-auto">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-2">
         <Link
           href="/studio/posts"
@@ -423,54 +428,63 @@ export function CodeWorkbench({
         >
           ← Your posts
         </Link>
-        <p className="min-w-0 flex-1 truncate text-sm max-sm:order-last max-sm:basis-full">
-          <span className="font-semibold text-ink">
+        <p className="flex min-w-0 flex-1 items-baseline gap-2 text-sm max-sm:order-last max-sm:basis-full">
+          <span className="min-w-0 truncate font-semibold text-ink">
             {settings.title.trim() || built?.title || post?.title || "Untitled"}
           </span>{" "}
-          <SaveStatus saving={saving} dirty={dirty} failed={failed} post={post} />
+          <span role="status" className="shrink-0"><SaveStatus saving={saving} dirty={dirty} failed={failed} post={post} /></span>
         </p>
-        {viewHref && (
-          <Link href={viewHref} target="_blank" className="inline-block py-1 text-sm font-semibold text-leaf underline-offset-4 hover:underline">
-            View<span className="sr-only"> (opens in a new tab)</span>
-          </Link>
-        )}
-        {post && <Versions postId={post.id} onRestore={setSource} />}
         {post && (
-          <button
-            type="button"
-            onClick={() => void remove()}
-            disabled={saving}
-            className="cursor-pointer py-1 text-sm font-semibold text-[#b42318] underline-offset-4 hover:underline disabled:cursor-wait disabled:opacity-60"
-          >
-            Delete
-          </button>
+          <>
+            <Versions postId={post.id} onRestore={setSource} />
+            <button type="button" popoverTarget={moreId} className="cursor-pointer px-1 py-2 text-sm font-semibold text-leaf">
+              More
+            </button>
+            <div id={moreId} popover="auto" className="fixed inset-0 m-auto w-64 rounded-xl border border-line bg-surface p-3 text-sm font-semibold text-ink shadow-xl backdrop:bg-black/25">
+              <div className="mb-2 flex items-center justify-between border-b border-line px-2 pb-2">
+                Post actions
+                <button type="button" className="cursor-pointer p-1 text-leaf" popoverTarget={moreId} popoverTargetAction="hide">Close</button>
+              </div>
+              {viewHref && (
+                <Link href={viewHref} target="_blank" className="block rounded-lg p-3 text-leaf hover:bg-paper">
+                  View published post<span className="sr-only"> (opens in a new tab)</span>
+                </Link>
+              )}
+              {status === "published" && (
+                <button type="button" popoverTarget={moreId} popoverTargetAction="hide" disabled={saving || noSource}
+                  className="block w-full cursor-pointer rounded-lg p-3 text-left hover:bg-paper disabled:opacity-60"
+                  onClick={() => { if (confirm("Unpublish this story and save it as a draft?")) void save("draft"); }}>
+                  Unpublish
+                </button>
+              )}
+              <button type="button" popoverTarget={moreId} popoverTargetAction="hide" onClick={() => void remove()} disabled={saving}
+                className="block w-full cursor-pointer rounded-lg p-3 text-left text-danger hover:bg-paper disabled:opacity-60">
+                Delete post
+              </button>
+            </div>
+          </>
         )}
         <div className="flex items-center gap-2">
-          {status === "draft" ? (
-            <>
-              <ActionButton onClick={() => void save("draft")} disabled={saving || noSource}>
-                Save draft
-              </ActionButton>
-              <ActionButton primary onClick={() => void save("published")} disabled={saving || noSource}>
-                Publish
-              </ActionButton>
-            </>
-          ) : (
-            <>
-              <ActionButton onClick={() => void save("draft")} disabled={saving || noSource}>
-                Unpublish
-              </ActionButton>
-              <ActionButton primary onClick={() => void save("published")} disabled={saving || noSource}>
-                Update
-              </ActionButton>
-            </>
+          {status === "draft" && (
+            <ActionButton onClick={() => void save("draft")} disabled={saving || noSource}>Save draft</ActionButton>
           )}
+          <ActionButton primary onClick={() => void save("published")} disabled={saving || noSource}>
+            {status === "draft" ? "Publish" : "Update"}
+          </ActionButton>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-paper/60 px-4 py-2">
         <Segmented label="View" options={VIEWS} value={view} onChange={setView} />
         {view !== "code" && <Segmented label="Preview width" options={WIDTHS} value={width} onChange={setWidth} />}
+        {view !== "code" && (
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-muted">Preview</span>
+            <Segmented<Theme> label="Reader preview theme"
+              options={[{ value: "day", label: "Day" }, { value: "night", label: "Night" }]}
+              value={previewTheme ?? appearance} onChange={setPreviewTheme} />
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <ActionButton onClick={() => void copyPrompt()}>{copied ? "Copied" : "Copy AI prompt"}</ActionButton>
           <ActionButton onClick={() => insertRef.current?.click()} disabled={noSource}>
@@ -500,12 +514,15 @@ export function CodeWorkbench({
         <p className="text-xs text-muted">⌘S saves. Drafts also save themselves as you type.</p>
       </div>
 
-      <PostSettings
+      <details className="border-b border-line bg-surface">
+        <summary className="w-fit cursor-pointer px-4 py-2 text-sm font-semibold text-leaf">Post settings</summary>
+        <PostSettings
         value={settings}
         onChange={setSettings}
         fromHtml={{ title: built?.title ?? null, keywords: built?.keywords ?? [], category: built?.category ?? null }}
         disabled={noSource}
-      />
+        />
+      </details>
 
       {noSource && (
         <p role="alert" className="border-b border-line bg-paper px-4 py-2 text-sm text-ink/80">
@@ -516,7 +533,7 @@ export function CodeWorkbench({
       {message && (
         <p
           role={message.kind === "error" ? "alert" : "status"}
-          className={`border-b border-line px-4 py-2 text-sm ${message.kind === "error" ? "text-[#b42318]" : "text-ink/80"}`}
+          className={`border-b border-line px-4 py-2 text-sm ${message.kind === "error" ? "text-danger" : "text-ink/80"}`}
         >
           {message.text}
         </p>
@@ -524,7 +541,7 @@ export function CodeWorkbench({
 
       {(buildError || warnings.length > 0) && (
         <div role="status" className="border-b border-line px-4 py-2 text-sm">
-          {buildError && <p className="text-[#b42318]">{buildError}</p>}
+          {buildError && <p className="text-danger">{buildError}</p>}
           {warnings.map((warning) => (
             <p key={warning} className="text-ink/80">
               {warning}
@@ -534,7 +551,7 @@ export function CodeWorkbench({
       )}
 
       {/* Split: side by side on wide screens, one above the other on a phone */}
-      <div className={`grid min-h-0 flex-1 ${view === "split" ? "grid-rows-2 lg:grid-cols-2 lg:grid-rows-1" : ""}`}>
+      <div className={`grid min-h-80 flex-1 ${view === "split" ? "grid-rows-2 lg:grid-cols-2 lg:grid-rows-1" : ""}`}>
         {view !== "preview" && (
           <div className="min-h-0 border-line lg:border-r">
             <CodeEditor
@@ -550,7 +567,7 @@ export function CodeWorkbench({
         )}
         {view !== "code" && (
           <div className="min-h-0 border-t border-line lg:border-t-0">
-            <PreviewFrame built={built} width={width} blocks={blocks} />
+            <PreviewFrame theme={previewTheme ?? appearance} built={built} width={width} blocks={blocks} />
           </div>
         )}
       </div>
@@ -605,8 +622,8 @@ function ActionButton({
     <button
       type="button"
       {...props}
-      className={`inline-flex h-9 cursor-pointer items-center rounded-full px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${
-        primary ? "bg-leaf text-cream hover:bg-leaf/90" : "border border-leaf text-leaf hover:bg-leaf/5"
+      className={`inline-flex h-9 cursor-pointer items-center rounded-lg px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${
+        primary ? "bg-leaf text-page hover:bg-leaf/90" : "border border-line bg-surface text-leaf hover:border-leaf"
       }`}
     />
   );
@@ -659,9 +676,9 @@ function Versions({ postId, onRestore }: { postId: string; onRestore: (source: s
         Versions
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-2 w-72 rounded-sm border border-line bg-cream p-2 shadow-md">
+        <div className="absolute right-0 z-20 mt-2 w-72 max-sm:fixed max-sm:inset-x-3 max-sm:top-32 max-sm:w-auto rounded-sm border border-line bg-page p-2 shadow-md">
           {failed ? (
-            <p className="p-2 text-sm text-[#b42318]">Couldn&apos;t load the versions.</p>
+            <p className="p-2 text-sm text-danger">Couldn&apos;t load the versions.</p>
           ) : !revisions ? (
             <p className="flex items-center gap-2 p-2 text-sm text-muted">
               <SpinnerIcon /> Loading…
@@ -710,14 +727,14 @@ function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex rounded-sm border border-line">
+    <div role="group" aria-label={label} className="flex rounded-lg bg-surface p-1 ring-1 ring-line">
       {options.map((option) => (
         <button
           key={option.value}
           type="button"
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
-          className="cursor-pointer px-3 py-1.5 text-sm font-semibold text-leaf aria-pressed:bg-leaf aria-pressed:text-cream"
+          className="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold text-muted hover:text-ink aria-pressed:bg-paper aria-pressed:text-leaf"
         >
           {option.label}
         </button>

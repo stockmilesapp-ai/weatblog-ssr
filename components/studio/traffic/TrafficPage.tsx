@@ -69,7 +69,7 @@ function Traffic({ viewer }: { viewer: Viewer }) {
             aria-pressed={range === r}
             onClick={() => setRange(r)}
             className={`h-9 cursor-pointer rounded-full px-4 text-sm font-semibold ${
-              range === r ? "bg-leaf text-cream" : "text-ink/75 hover:text-leaf"
+              range === r ? "bg-leaf text-page" : "text-ink/75 hover:text-leaf"
             }`}
           >
             {r} days
@@ -148,7 +148,7 @@ function Report({ data, posts, days }: { data: TrafficRange; posts: StudioPost[]
         <Stat label="Returning" value={returning} note={`${share(returning, s.visitors)} · ${s.newVisitors} new`} />
       </dl>
 
-      <div className="mt-8 rounded-sm border border-line bg-white/60 px-4 py-4 sm:px-5">
+      <div className="mt-8 rounded-sm border border-line bg-surface/60 px-4 py-4 sm:px-5">
         <DayChart days={data.days} />
       </div>
 

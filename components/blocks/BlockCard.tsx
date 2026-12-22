@@ -242,7 +242,7 @@ export function BlockCard({ block }: { block: PublicBlock }) {
   return (
     <section
       aria-label={TYPE_LABELS[block.type]}
-      className="mx-auto my-6 block max-w-2xl rounded-xl border border-line bg-cream p-5 text-left font-sans text-base leading-normal font-normal text-ink not-italic"
+      className="mx-auto my-6 block max-w-2xl rounded-xl border border-line bg-page p-5 text-left font-sans text-base leading-normal font-normal text-ink not-italic"
     >
       <p className="mb-1 text-xs tracking-wider text-muted uppercase">
         {TYPE_LABELS[block.type]}
@@ -254,7 +254,7 @@ export function BlockCard({ block }: { block: PublicBlock }) {
 
       {block.type === "question" ? (
         phase === "answered" && mine ? (
-          <p className="mt-2 rounded-lg border border-line bg-white px-3.5 py-2.5 whitespace-pre-wrap">{mine.text}</p>
+          <p className="mt-2 rounded-lg border border-line bg-surface px-3.5 py-2.5 whitespace-pre-wrap">{mine.text}</p>
         ) : (
           <div className="mt-2">
             <textarea
@@ -268,7 +268,7 @@ export function BlockCard({ block }: { block: PublicBlock }) {
                 setError(null);
                 setText(event.target.value);
               }}
-              className="block min-h-18 w-full rounded-lg border border-[#d9cdb8] bg-white px-3.5 py-2.5 text-[15px] text-ink placeholder:text-muted focus:border-leaf focus:outline-none disabled:opacity-70"
+              className="block min-h-18 w-full rounded-lg border border-control bg-surface px-3.5 py-2.5 text-[15px] text-ink placeholder:text-muted focus:border-leaf focus:outline-none disabled:opacity-70"
             />
             {!locked && (
               <p className="mt-1 text-right text-xs text-muted">
@@ -285,7 +285,7 @@ export function BlockCard({ block }: { block: PublicBlock }) {
               <label
                 key={option}
                 className={`mt-2 flex items-center gap-3 rounded-full border px-3.5 py-2.5 text-[15px] ${
-                  picked ? "border-leaf bg-leaf/10 font-semibold" : "border-[#d9cdb8] bg-white"
+                  picked ? "border-leaf bg-leaf/10 font-semibold" : "border-control bg-surface"
                 } ${locked ? "cursor-default" : "cursor-pointer hover:border-leaf"} ${
                   phase === "closed" ? "opacity-70" : ""
                 } has-focus-visible:outline-2 has-focus-visible:outline-leaf`}
@@ -306,7 +306,7 @@ export function BlockCard({ block }: { block: PublicBlock }) {
 
       <div aria-live="polite" className="mt-4">
         {error && (
-          <p role="alert" className="mb-3 text-sm text-[#b42318]">
+          <p role="alert" className="mb-3 text-sm text-danger">
             {error}
           </p>
         )}
@@ -322,7 +322,7 @@ export function BlockCard({ block }: { block: PublicBlock }) {
             type="button"
             disabled={!answer || busy}
             onClick={() => void send()}
-            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-leaf px-5 text-sm font-semibold text-cream hover:bg-leaf/90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-leaf px-5 text-sm font-semibold text-page hover:bg-leaf/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy && <SpinnerIcon />} Send answer
           </button>
@@ -336,7 +336,7 @@ export function BlockCard({ block }: { block: PublicBlock }) {
                 type="button"
                 disabled={busy}
                 onClick={() => void send("google")}
-                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-leaf px-5 text-sm font-semibold text-cream hover:bg-leaf/90 disabled:opacity-60"
+                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-leaf px-5 text-sm font-semibold text-page hover:bg-leaf/90 disabled:opacity-60"
               >
                 {busy && <SpinnerIcon />} Answer with Google
               </button>
@@ -420,7 +420,7 @@ export function BlockCard({ block }: { block: PublicBlock }) {
               type="button"
               disabled={busy}
               onClick={() => void remove()}
-              className="mt-3 inline-flex cursor-pointer items-center gap-2 py-1 text-sm font-semibold text-[#b42318] underline-offset-4 hover:underline disabled:opacity-60"
+              className="mt-3 inline-flex cursor-pointer items-center gap-2 py-1 text-sm font-semibold text-danger underline-offset-4 hover:underline disabled:opacity-60"
             >
               {busy && <SpinnerIcon />} Remove my answer
             </button>

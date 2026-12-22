@@ -41,7 +41,7 @@ export async function captureSnapshot(built: BuiltPost): Promise<string> {
     await loaded;
     const message: ToPreview = {
       type: "weat-preview:content",
-      content: { ...shadowMarkup(built.html, built.css), script: built.script },
+      content: { snapshot: true, ...shadowMarkup(built.html, built.css), script: built.script },
     };
     frame.contentWindow?.postMessage(message, location.origin);
     const root = await shadowRoot(frame);

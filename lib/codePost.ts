@@ -72,9 +72,9 @@ const escapeHtml = (text: string) =>
 // Inline styles: the post's own CSS doesn't know these classes. The card that replaces this
 // in the browser (components/blocks/BlockCard) has the same size and spacing.
 const CARD =
-  "display:block;margin:1.5rem auto;max-width:42rem;padding:1.25rem;border:1px solid #e6dccb;border-radius:12px;background:#faf6ef;color:#1f1a14;text-align:left;font:400 16px/1.5 ui-sans-serif,system-ui,sans-serif";
+  "display:block;margin:1.5rem auto;max-width:42rem;padding:1.25rem;border:1px solid var(--wb-line);border-radius:12px;background:var(--wb-page);color:var(--wb-ink);text-align:left;font:400 16px/1.5 ui-sans-serif,system-ui,sans-serif";
 const OPTION =
-  "display:block;margin:.5rem 0 0;padding:.625rem .875rem;border:1px solid #d9cdb8;border-radius:999px;background:#fff;font-size:15px";
+  "display:block;margin:.5rem 0 0;padding:.625rem .875rem;border:1px solid var(--wb-control);border-radius:999px;background:var(--wb-surface);font-size:15px";
 
 /**
  * Each block tag becomes a slot for the reader's card. What's inside the slot shows until the
@@ -87,9 +87,9 @@ function blockSlots(body: string, blocks: ReadonlyMap<string, PublicBlock>) {
     if (!block) return "";
     const answers =
       block.type === "question"
-        ? `<span style="${OPTION};border-radius:8px;min-height:4.5rem;color:#6b5b4a">Write your answer</span>`
+        ? `<span style="${OPTION};border-radius:8px;min-height:4.5rem;color:var(--wb-muted)">Write your answer</span>`
         : block.options.map((o) => `<span style="${OPTION}">${escapeHtml(o)}</span>`).join("");
-    return `<slot name="${blockSlot(id)}"><span style="${CARD}"><span style="display:block;margin:0 0 .25rem;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6b5b4a">${TYPE_LABELS[block.type]}</span><span style="display:block;font-size:18px;font-weight:600">${escapeHtml(block.question)}</span>${answers}</span></slot>`;
+    return `<slot name="${blockSlot(id)}"><span style="${CARD}"><span style="display:block;margin:0 0 .25rem;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--wb-muted)">${TYPE_LABELS[block.type]}</span><span style="display:block;font-size:18px;font-weight:600">${escapeHtml(block.question)}</span>${answers}</span></slot>`;
   });
 }
 

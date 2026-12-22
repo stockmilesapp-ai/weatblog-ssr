@@ -45,7 +45,7 @@ export function LinkBuilder({ posts, handle }: { posts: StudioPost[]; handle: st
     }
   }
 
-  const field = "h-10 w-full min-w-0 rounded-sm border border-line bg-white px-3 text-sm text-ink";
+  const field = "h-10 w-full min-w-0 rounded-sm border border-line bg-surface px-3 text-sm text-ink";
 
   return (
     <section aria-labelledby="link-builder" className="mt-12 border-t border-line pt-8">
@@ -105,7 +105,7 @@ export function LinkBuilder({ posts, handle }: { posts: StudioPost[]; handle: st
         <button
           type="button"
           onClick={() => void copy()}
-          className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-leaf px-5 text-sm font-semibold text-cream hover:bg-leaf/90"
+          className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-leaf px-5 text-sm font-semibold text-page hover:bg-leaf/90"
         >
           {copied ? "Copied" : "Copy link"}
         </button>

@@ -90,7 +90,7 @@ export function DayChart({ days }: { days: TrafficDay[] }) {
 
           {shown && (
             <div
-              className="pointer-events-none absolute top-0 z-10 w-max -translate-x-1/2 rounded-sm border border-line bg-white px-3 py-2 text-xs shadow-sm"
+              className="pointer-events-none absolute top-0 z-10 w-max -translate-x-1/2 rounded-sm border border-line bg-surface px-3 py-2 text-xs shadow-sm"
               style={{ left: `${((active! + 0.5) / days.length) * 100}%` }}
               role="status"
             >

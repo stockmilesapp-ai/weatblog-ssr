@@ -1,6 +1,17 @@
 // The first document of a new Code post, and the prompt writers give Claude or ChatGPT.
 // Both ported from the old app (features/code-editor/codeTemplates.ts).
 
+const READER_THEME = `@theme inline {
+    --color-page: var(--wb-page, #faf6ef);
+    --color-surface: var(--wb-surface, #fffcf7);
+    --color-ink: var(--wb-ink, #211d18);
+    --color-muted: var(--wb-muted, #675c50);
+    --color-line: var(--wb-line, #dcd1bf);
+    --color-leaf: var(--wb-leaf, #2e693e);
+    --color-soil: var(--wb-soil, #6b4423);
+    --font-serif: Georgia, serif;
+  }`;
+
 export const STARTER_SOURCE = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -9,23 +20,19 @@ export const STARTER_SOURCE = `<!DOCTYPE html>
 <meta name="category" content="farming">
 <meta name="keywords" content="soil, water">
 <style type="text/tailwindcss">
-  @theme {
-    --color-paper: #fffdf8;
-    --color-soil: #6b4423;
-    --color-leaf: #3f7d3a;
-  }
+  ${READER_THEME}
 </style>
 </head>
-<body class="bg-paper text-stone-800 font-serif text-lg leading-relaxed">
+<body class="bg-page text-ink font-sans text-lg leading-relaxed">
 
 <!-- Everything lives inside this one div. Its id is unique: p-<date>-<short-name> -->
 <div id="p-new-post">
 
-  <header class="bg-gradient-to-b from-stone-900 to-stone-700 py-14 text-white">
+  <header class="border-b border-line py-8">
     <div class="mx-auto max-w-3xl px-5">
-      <p class="mb-3 font-sans text-xs tracking-[0.15em] text-amber-300 uppercase">Farming</p>
-      <h1 class="mb-4 text-4xl font-bold leading-tight">My new post</h1>
-      <p class="text-lg text-stone-200">A short line that pulls the reader in.</p>
+      <p class="mb-3 font-sans text-sm font-semibold text-soil">Farming</p>
+      <h1 class="mb-4 font-serif text-4xl leading-tight">My new post</h1>
+      <p class="text-lg text-muted">A short line that pulls the reader in.</p>
     </div>
   </header>
 
@@ -33,10 +40,10 @@ export const STARTER_SOURCE = `<!DOCTYPE html>
     <p class="mb-5">Start writing here. Type <code>class="</code> to see Tailwind suggestions,
     or an Emmet abbreviation like <code>div.card>p*2</code> and press Tab.</p>
 
-    <button type="button" data-action="tip" class="rounded-full bg-soil px-4 py-2 font-sans text-sm text-white">
+    <button type="button" data-action="tip" class="rounded-full bg-leaf px-4 py-2 font-sans text-sm text-page">
       Show a tip
     </button>
-    <p data-tip class="mt-4 hidden rounded-xl border-l-4 border-leaf bg-green-50 p-4">
+    <p data-tip class="mt-4 hidden rounded-xl border border-line bg-surface p-4">
       Press ⌘S (Ctrl+S on Windows) to save. Drafts also save themselves as you type.
     </p>
   </main>
@@ -68,19 +75,23 @@ nothing else.
 PAGE AND STYLE
 - Style ONLY with Tailwind CSS v4 utility classes in class="…". The site compiles Tailwind itself:
   do NOT add the Tailwind CDN <script> or tailwind.config.
-- Custom colors / fonts go in the <head>:
+- Include this theme in the head so the reader's Day and Night settings reach your post:
   <style type="text/tailwindcss">
-    @theme { --color-soil: #6b4423; --color-leaf: #3f7d3a; --font-serif: Georgia, serif; }
+    ${READER_THEME}
   </style>
-  then use bg-soil, text-leaf, font-serif. Extra plain CSS can go in the same <style>.
-- Put page-level classes (background, font, text size) on <body>.
+- Use <body class="bg-page text-ink font-sans text-lg leading-relaxed">. Use bg-surface, border-line,
+  text-muted, font-serif headings, text-leaf links and bg-leaf text-page buttons. Avoid fixed white,
+  black and forced light or dark backgrounds. Use one h1 and descriptive h2 headings.
+- For longer lessons provide one nav with links to the section IDs. WeAtBlog will make a contents
+  list from the links. Give code examples a <pre><code class="language-bash"> wrapper with the
+  correct language (bash, javascript, json, yaml or html). WeAtBlog adds copy and highlighting.
 - Include <title>, <meta name="description" content="…"> (post card + WhatsApp preview),
   <meta name="category" content="farming"> (ONE category; I will tell you which, else pick one
   short English word such as farming, technology, devotional) and
   <meta name="keywords" content="topic-one, topic-two"> (up to 5 short topics).
 - Mobile first: comfortable text (text-lg), max-w-3xl content, tables inside
   <div class="overflow-x-auto">. Never use w-screen / 100vw, position: fixed, or anything wider
-  than the screen. The site has a sticky 60px header, so give jump targets scroll-mt-20.
+  than the screen. The site has a sticky 65px header, so give jump targets scroll-mt-20.
 - Telugu text: lang="te" on the element, generous line-height (leading-loose).
 - Images: <img src="FILE_NAME.jpg" alt="short description" class="…">. I will upload the files.
 - YouTube: <iframe src="https://www.youtube.com/embed/VIDEO_ID" class="aspect-video w-full"></iframe>

@@ -30,7 +30,7 @@ export function PreviewSurface() {
   return (
     <article className="overflow-x-clip">
       {content.value.propertyCss && <style>{content.value.propertyCss}</style>}
-      <CodePost key={content.version} markup={content.value.markup} script={content.value.script} />
+      <CodePost snapshot={content.value.snapshot} key={content.version} markup={content.value.markup} script={content.value.script} />
     </article>
   );
 }
