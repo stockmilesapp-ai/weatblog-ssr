@@ -4,7 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { FirebaseError } from "firebase/app";
 import { SpinnerIcon } from "@/components/comments/icons";
-import { WE_FARM_AT_PATH } from "@/components/WeFarmAtLink";
+import { journalPath, WE_FARM_AT_PATH } from "@/lib/weFarmAt";
 import type { Viewer } from "@/lib/client/auth";
 import { createJournal, LIMITS, type FarmLocation, type JournalInput } from "@/lib/client/cropJournals";
 
@@ -73,7 +73,7 @@ export function JournalForm({ viewer }: { viewer: Viewer }) {
   const [place, setPlace] = useState<Place>({ state: "none" });
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{ id: string; crop: string } | null>(null);
 
   const change = (key: keyof Values) => (value: string) => {
     const next = { ...values, [key]: value };
@@ -123,9 +123,9 @@ export function JournalForm({ viewer }: { viewer: Viewer }) {
     }
     setSaving(true);
     try {
-      await createJournal(viewer, input, place.state === "saved" ? place.at : null);
+      const id = await createJournal(viewer, input, place.state === "saved" ? place.at : null);
       writeDraft(viewer.uid, null);
-      setSaved(input.crop);
+      setSaved({ id, crop: input.crop });
     } catch (error) {
       console.error("createJournal failed", error);
       setFailure(
@@ -141,9 +141,15 @@ export function JournalForm({ viewer }: { viewer: Viewer }) {
   if (saved) {
     return (
       <div role="status" className="rounded-2xl border border-line bg-surface px-5 py-8 text-center">
-        <p className="text-lg font-bold text-soil">Your {saved} journal is saved</p>
-        <p className="mt-1 text-sm text-muted">Soon it will appear in the Crop journals list on We Farm At.</p>
-        <Link href={WE_FARM_AT_PATH} className="mt-5 inline-block py-1 text-sm font-semibold text-leaf underline-offset-4 hover:underline">
+        <p className="text-lg font-bold text-soil">Your {saved.crop} journal is saved</p>
+        <p className="mt-1 text-sm text-muted">It shows in the Crop journals list on We Farm At within a minute.</p>
+        <Link
+          href={journalPath(saved.id)}
+          className="mt-5 inline-flex h-11 items-center rounded-lg bg-ledger px-5 text-sm font-bold text-on-ledger no-underline hover:bg-ledger-hover active:bg-ledger-press"
+        >
+          Open your journal
+        </Link>
+        <Link href={WE_FARM_AT_PATH} className="mt-3 block py-1 text-sm font-semibold text-leaf underline-offset-4 hover:underline">
           <span aria-hidden="true">←</span> Back to We Farm At
         </Link>
       </div>

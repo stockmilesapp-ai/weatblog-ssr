@@ -1,0 +1,103 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Avatar } from "@/components/comments/Avatar";
+import { StatusPill } from "@/components/weFarmAt/JournalList";
+import { OwnerNote } from "@/components/weFarmAt/OwnerNote";
+import { journalPath, WE_FARM_AT_PATH } from "@/lib/weFarmAt";
+import { acresLabel, formatDay, getJournal, getJournals, type CropJournal } from "@/lib/cropJournals";
+import { SITE_NAME, SITE_SHARE_IMAGE } from "@/lib/site";
+
+// The page reads the address to find the journal, so it may wait for the data (as post pages do)
+export const instant = false;
+
+// Recent journals are built ahead of time, others on their first visit. With Cache Components the
+// list can't be empty, so a placeholder stands in until the first journal exists (it 404s).
+const PLACEHOLDER = "__none__";
+export async function generateStaticParams() {
+  const journals = await getJournals(50);
+  return journals.length ? journals.map((j) => ({ id: j.id })) : [{ id: PLACEHOLDER }];
+}
+
+async function load(params: PageProps<"/we-farm-at/[id]">["params"]) {
+  const { id } = await params;
+  return id === PLACEHOLDER ? null : getJournal(id);
+}
+
+const titleOf = (j: CropJournal) => `${j.crop}${j.variety ? ` (${j.variety})` : ""} in ${j.village}, ${j.district}`;
+const summaryOf = (j: CropJournal) =>
+  `${j.ownerName}'s crop journal: ${acresLabel(j.acres)} of ${j.crop}, from ${formatDay(j.startedOn)} to ${formatDay(j.harvestOn)}.`;
+
+export async function generateMetadata({ params }: PageProps<"/we-farm-at/[id]">): Promise<Metadata> {
+  const journal = await load(params);
+  if (!journal) return { title: "Not available" };
+  return {
+    title: titleOf(journal),
+    description: summaryOf(journal),
+    alternates: { canonical: journalPath(journal.id) },
+    openGraph: {
+      type: "article",
+      siteName: SITE_NAME,
+      url: journalPath(journal.id),
+      title: titleOf(journal),
+      description: summaryOf(journal),
+      images: [SITE_SHARE_IMAGE],
+    },
+    twitter: { card: "summary_large_image" },
+  };
+}
+
+/** One farmer's crop journal: built on the server for everyone; its owner also sees a note. */
+export default async function JournalPage({ params }: PageProps<"/we-farm-at/[id]">) {
+  const journal = await load(params);
+  if (!journal) notFound();
+
+  const facts = [
+    ["Area", acresLabel(journal.acres)],
+    ["Started on", formatDay(journal.startedOn)],
+    [journal.status === "harvested" ? "Harvest" : "Expected harvest", formatDay(journal.harvestOn)],
+    ["Place", `${journal.village}, ${journal.district}`],
+  ] as const;
+
+  return (
+    <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-8 pb-16">
+      <Link href={WE_FARM_AT_PATH} className="inline-block py-1 text-sm font-semibold text-leaf underline-offset-4 hover:underline">
+        <span aria-hidden="true">←</span> We Farm At
+      </Link>
+
+      <header className="mt-4 border-b border-soil/20 pb-8">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-3xl font-bold leading-tight tracking-tight text-balance text-soil sm:text-4xl">{journal.crop}</h1>
+          <StatusPill status={journal.status} />
+        </div>
+        {journal.variety && <p className="mt-1 text-lg text-ink/80">{journal.variety}</p>}
+        <p className="mt-4 flex items-center gap-2 text-sm text-muted">
+          <Avatar name={journal.ownerName} photo={journal.ownerPhoto} size="size-8" />
+          <span>
+            By <span className="font-semibold text-ink">{journal.ownerName}</span>
+          </span>
+        </p>
+      </header>
+
+      <dl className="mt-2 divide-y divide-line">
+        {facts.map(([label, value]) => (
+          <div key={label} className="flex items-baseline justify-between gap-4 py-3">
+            <dt className="text-sm text-muted">{label}</dt>
+            <dd className="text-right font-semibold text-ink tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {journal.notes && (
+        <section aria-labelledby="notes" className="mt-8">
+          <h2 id="notes" className="text-xl font-bold text-soil">
+            Notes
+          </h2>
+          <p className="mt-2 max-w-prose leading-relaxed whitespace-pre-line text-ink">{journal.notes}</p>
+        </section>
+      )}
+
+      <OwnerNote ownerUid={journal.ownerUid} />
+    </main>
+  );
+}

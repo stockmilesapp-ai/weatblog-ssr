@@ -4,10 +4,8 @@ import Link from "next/link";
 import { Avatar } from "@/components/comments/Avatar";
 import { GoogleG, SpinnerIcon } from "@/components/comments/icons";
 import { signIn, signOut, useAuth } from "@/lib/client/auth";
-import { WE_FARM_AT_PATH } from "@/components/WeFarmAtLink";
+import { NEW_JOURNAL_PATH, WE_FARM_AT_PATH } from "@/lib/weFarmAt";
 import { JournalForm } from "./JournalForm";
-
-export const NEW_JOURNAL_PATH = `${WE_FARM_AT_PATH}/new`;
 
 /**
  * The right side of the We Farm At poster. Who is signed in is known only in the browser, so the

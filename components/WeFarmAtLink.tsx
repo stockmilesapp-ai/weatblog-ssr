@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { WE_FARM_AT_PATH } from "@/lib/weFarmAt";
 
-export const WE_FARM_AT_PATH = "/we-farm-at";
 
 /**
  * The ledger-navy "We Farm At" button in the site header. "Farm" is larger than "We" and "At".

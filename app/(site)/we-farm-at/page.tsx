@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
 import { Poster } from "@/components/weFarmAt/Poster";
+import { JournalList } from "@/components/weFarmAt/JournalList";
 import { StartActions } from "@/components/weFarmAt/StartPanel";
+import { getJournals } from "@/lib/cropJournals";
 import { SITE_NAME, SITE_SHARE_IMAGE } from "@/lib/site";
 
-const DESCRIPTION = "We Farm At: crop journals from real farms. Coming soon on WeAtBlog.";
+// Navigations here may wait for the data: its cache is too short for an instant shell (as on the home page).
+export const instant = false;
+
+const DESCRIPTION = "We Farm At: crop journals written by farmers, from the first ploughing to the last sale.";
 
 export const metadata: Metadata = {
   title: "We Farm At",
@@ -22,10 +27,11 @@ export const metadata: Metadata = {
 
 /**
  * The poster (heading, text and sign-in), the rule, then every farmer's crop journal. Crop journals are
- * their own kind of document, not blog posts in the Farming category. Static, apart from the
- * sign-in actions, which know who is signed in only in the browser.
+ * their own kind of document, not blog posts in the Farming category. Built on the server and
+ * cached like the home page; the sign-in actions know who is signed in only in the browser.
  */
-export default function WeFarmAtPage() {
+export default async function WeFarmAtPage() {
+  const journals = await getJournals();
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-8 pb-16">
       <Poster title="Welcome to We Farm At" actions={<StartActions step="start" />}>
@@ -33,12 +39,12 @@ export default function WeFarmAtPage() {
         so other farmers can learn from it.
       </Poster>
 
-      {/* Every journal will be listed here, readable by everyone; only its owner can edit it */}
+      {/* Every journal, readable by everyone; only its owner can edit it */}
       <section aria-labelledby="journals" className="mt-8 border-t border-soil/20 pt-8">
         <h2 id="journals" className="text-xl font-bold text-soil">
           Crop journals
         </h2>
-        <p className="mt-2 text-muted">No crop journals yet. The first ones will appear here.</p>
+        <JournalList journals={journals} />
       </section>
     </main>
   );

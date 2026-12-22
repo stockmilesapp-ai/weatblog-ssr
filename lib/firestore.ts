@@ -75,3 +75,21 @@ export async function queryPosts(
   const rows: { document?: RawDoc }[] = await res.json();
   return rows.flatMap((row) => (row.document ? [toDoc(row.document)] : []));
 }
+
+/** The newest documents of a top-level collection by one field, as a signed-out visitor */
+export async function queryNewest(collection: string, field: string, limit: number): Promise<Doc[]> {
+  const res = await fetch(`${root}:runQuery?key=${firebaseConfig.apiKey}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: collection }],
+        orderBy: [{ field: { fieldPath: field }, direction: "DESCENDING" }],
+        limit,
+      },
+    }),
+  });
+  if (!res.ok) throw new Error(`Firestore query failed: ${res.status}`);
+  const rows: { document?: RawDoc }[] = await res.json();
+  return rows.flatMap((row) => (row.document ? [toDoc(row.document)] : []));
+}
