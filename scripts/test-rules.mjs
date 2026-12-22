@@ -69,7 +69,7 @@ const as = {
 const encode = (value) => {
   if (value === null) return { nullValue: null };
   if (typeof value === "boolean") return { booleanValue: value };
-  if (typeof value === "number") return { integerValue: String(value) };
+  if (typeof value === "number") return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
   if (Array.isArray(value)) return { arrayValue: { values: value.map(encode) } };
   return { stringValue: String(value) };
 };
@@ -374,6 +374,131 @@ await refuse("another writer saves a snapshot on someone else's post",
 await refuse("a body with an unknown field",
   commit(as.writer, [set(bodyPath(PUB), body({ extra: "no" }), ["updatedAt"])]));
 await allow("a signed-out visitor reads a published post's body (snapshot too)", read(as.none, bodyPath(PUB)));
+
+// ---------- crop journals: cropJournals/{id} and private/location ----------
+
+const JOURNAL = "cropjournal000000001";
+const journalPath = (id) => `cropJournals/${id}`;
+const locationPath = (id) => `cropJournals/${id}/private/location`;
+// Rani's journal, as the app will save it (name and photo from her sign-in token)
+const journal = (extra = {}) => ({
+  ownerUid: "reader",
+  ownerName: "Rani Reader",
+  ownerPhoto: "https://example.com/rani.jpg",
+  crop: "Paddy",
+  variety: "BPT 5204",
+  acres: 6,
+  startedOn: "2026-06-15",
+  harvestOn: "2026-10-30",
+  village: "Kothapalli",
+  district: "Guntur",
+  notes: "Black soil, borewell water.",
+  status: "growing",
+  ...extra,
+});
+const newJournal = (t, id, data, times = ["createdAt", "updatedAt"]) => commit(t, [create(journalPath(id), data, times)]);
+const at = (n) => `cropjournal0000000${String(n).padStart(2, "0")}`; // a fresh id per attempt
+let tries = 10;
+const tryJournal = (t, extra) => newJournal(t, at(tries++), journal(extra));
+const location = (extra = {}) => ({ lat: 16.3067, lng: 80.4365, accuracy: 20, ...extra });
+
+/** Lists every journal, as the We Farm At page will */
+async function listJournals(t) {
+  const res = await fetch(`${ROOT}:runQuery`, {
+    method: "POST",
+    headers: headers(t),
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "cropJournals" }] } }),
+  });
+  if (!res.ok) return outcome(res);
+  const error = (await res.json()).find((row) => row.error)?.error;
+  if (!error) return true;
+  if (error.status === "PERMISSION_DENIED") return false;
+  throw new Error(`unexpected query error: ${JSON.stringify(error).slice(0, 300)}`);
+}
+
+// Who may start one
+await allow("a reader starts a crop journal, with the exact location in the same save",
+  commit(as.reader, [
+    create(journalPath(JOURNAL), journal(), ["createdAt", "updatedAt"]),
+    create(locationPath(JOURNAL), location(), ["savedAt"]),
+  ]));
+await allow("a pending writer starts one (no photo)",
+  tryJournal(as.pending, { ownerUid: "pendingWriter", ownerName: "Pending Writer", ownerPhoto: null }));
+await refuse("a signed-out visitor starts one", tryJournal(as.none, {}));
+await refuse("an anonymous session starts one",
+  tryJournal(as.anon, { ownerUid: "anonReader", ownerName: null, ownerPhoto: null }));
+await refuse("a blocked account starts one",
+  tryJournal(as.blocked, { ownerUid: "blockedUser", ownerName: "Blocked User", ownerPhoto: null }));
+await refuse("a journal saved under someone else's id", tryJournal(as.reader2, {}));
+await refuse("a journal with a made-up name", tryJournal(as.reader, { ownerName: "Someone Famous" }));
+await refuse("a journal with a made-up photo", tryJournal(as.reader, { ownerPhoto: "https://example.com/fake.jpg" }));
+await refuse("a journal whose id isn't an auto-ID", newJournal(as.reader, "short-id", journal()));
+
+// What it may hold
+await allow("2.5 acres", tryJournal(as.reader, { acres: 2.5 }));
+await allow("an empty variety and no notes", tryJournal(as.reader, { variety: "", notes: "" }));
+await refuse("0 acres", tryJournal(as.reader, { acres: 0 }));
+await refuse("negative acres", tryJournal(as.reader, { acres: -3 }));
+await refuse("over 1,000 acres", tryJournal(as.reader, { acres: 1001 }));
+await refuse("acres written as text", tryJournal(as.reader, { acres: "6" }));
+await refuse("a harvest before the start", tryJournal(as.reader, { harvestOn: "2026-06-01" }));
+await refuse("a date in another format", tryJournal(as.reader, { startedOn: "15-06-2026" }));
+await refuse("a month 13", tryJournal(as.reader, { harvestOn: "2026-13-01" }));
+await refuse("no crop name", tryJournal(as.reader, { crop: "" }));
+await refuse("a crop name over 60 characters", tryJournal(as.reader, { crop: "x".repeat(61) }));
+await refuse("no village", tryJournal(as.reader, { village: "" }));
+await refuse("notes over 2,000 characters", tryJournal(as.reader, { notes: "x".repeat(2001) }));
+await refuse("an unknown status", tryJournal(as.reader, { status: "sold" }));
+await refuse("an unknown field", tryJournal(as.reader, { phone: "12345" }));
+await refuse("a missing field", (() => {
+  const { notes, ...rest } = journal();
+  void notes;
+  return newJournal(as.reader, at(tries++), rest);
+})());
+await refuse("a createdAt set by the browser", newJournal(as.reader, at(tries++), journal({ createdAt: "2026-01-01" }), ["updatedAt"]));
+
+// Reading
+await allow("a signed-out visitor reads a journal", read(as.none, journalPath(JOURNAL)));
+await allow("a signed-out visitor lists the journals", listJournals(as.none));
+await allow("the owner reads the exact location", read(as.reader, locationPath(JOURNAL)));
+await refuse("a signed-out visitor reads the exact location", read(as.none, locationPath(JOURNAL)));
+await refuse("another reader reads the exact location", read(as.reader2, locationPath(JOURNAL)));
+
+// Changing it
+await allow("the owner changes the acres",
+  commit(as.reader, [patch(journalPath(JOURNAL), { acres: 6.5 }, ["updatedAt"])]));
+await allow("the owner marks it harvested",
+  commit(as.reader, [patch(journalPath(JOURNAL), { status: "harvested" }, ["updatedAt"])]));
+await refuse("another reader changes it",
+  commit(as.reader2, [patch(journalPath(JOURNAL), { acres: 1 }, ["updatedAt"])]));
+await refuse("another reader takes it over by naming themselves the owner",
+  commit(as.reader2, [patch(journalPath(JOURNAL), { ownerUid: "reader2", ownerName: "Ravi Reader", ownerPhoto: null }, ["updatedAt"])]));
+await refuse("a signed-out visitor changes it",
+  commit(as.none, [patch(journalPath(JOURNAL), { acres: 1 }, ["updatedAt"])]));
+await refuse("the owner gives it to someone else",
+  commit(as.reader, [patch(journalPath(JOURNAL), { ownerUid: "reader2" }, ["updatedAt"])]));
+await refuse("the owner changes when it was created",
+  commit(as.reader, [patch(journalPath(JOURNAL), { acres: 6 }, ["createdAt", "updatedAt"])]));
+await refuse("the owner breaks a field while editing",
+  commit(as.reader, [patch(journalPath(JOURNAL), { acres: 0 }, ["updatedAt"])]));
+await allow("the owner moves the exact location",
+  commit(as.reader, [set(locationPath(JOURNAL), location({ lat: 16.31 }), ["savedAt"])]));
+await refuse("another reader saves a location on it",
+  commit(as.reader2, [set(locationPath(JOURNAL), location(), ["savedAt"])]));
+await refuse("a latitude over 90",
+  commit(as.reader, [set(locationPath(JOURNAL), location({ lat: 100 }), ["savedAt"])]));
+await refuse("a location with an unknown field",
+  commit(as.reader, [set(locationPath(JOURNAL), location({ address: "Door 4-12" }), ["savedAt"])]));
+await refuse("a private document other than location",
+  commit(as.reader, [set(`cropJournals/${JOURNAL}/private/notes`, location(), ["savedAt"])]));
+
+// Deleting it
+await refuse("another reader deletes it", commit(as.reader2, [del(journalPath(JOURNAL))]));
+await refuse("another reader deletes the exact location", commit(as.reader2, [del(locationPath(JOURNAL))]));
+await allow("the owner deletes it with its location",
+  commit(as.reader, [del(locationPath(JOURNAL)), del(journalPath(JOURNAL))]));
+await commit(OWNER, [set(journalPath(at(90)), journal())]);
+await allow("the site admin deletes someone's journal", commit(as.admin, [del(journalPath(at(90)))]));
 
 // ---------- traffic ----------
 

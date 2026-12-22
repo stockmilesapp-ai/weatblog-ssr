@@ -703,6 +703,94 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ---------- cropJournals/{journalId} (We Farm At) ----------
+    // A farmer's journal of one crop season: its own kind of document, never a blog post.
+    // Everyone can read it; only its owner can change it. The exact farm location is kept apart,
+    // in private/location, which only the owner can read. Ids are browser-made auto-IDs.
+    match /cropJournals/{journalId} {
+
+      // Signed in with an account that isn't blocked (readers and pending writers too).
+      // Anonymous sessions (people who only answered a question) have no account: refused.
+      function canWrite() {
+        return signedIn() && get(userPath(request.auth.uid)).data.status in ['active', 'pending'];
+      }
+
+      function isText(value, min, max) {
+        return value is string && value.size() >= min && value.size() <= max;
+      }
+
+      // "2026-12-22": text, so a time zone can't move the day
+      function isDay(value) {
+        return value is string && value.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])');
+      }
+
+      // Name and photo come from the Google sign-in token, so nobody can write as someone else
+      function isValidJournal(d) {
+        let token = request.auth.token;
+        let fields = ['ownerUid', 'ownerName', 'ownerPhoto', 'crop', 'variety', 'acres', 'startedOn',
+          'harvestOn', 'village', 'district', 'notes', 'status', 'createdAt', 'updatedAt'];
+        return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+          && d.ownerUid == request.auth.uid
+          && d.ownerName == token.get('name', null)
+          && d.ownerPhoto == token.get('picture', null)
+          && isText(d.crop, 1, 60)
+          && isText(d.variety, 0, 60)
+          && d.acres is number && d.acres > 0 && d.acres <= 1000
+          && isDay(d.startedOn) && isDay(d.harvestOn) && d.harvestOn >= d.startedOn
+          && isText(d.village, 1, 60)
+          && isText(d.district, 1, 60)
+          && isText(d.notes, 0, 2000)
+          && d.status in ['growing', 'harvested']
+          && d.updatedAt == request.time;
+      }
+
+      allow read: if true;
+
+      allow create: if canWrite()
+        && isPostId(journalId)
+        && isValidJournal(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+
+      // Only the owner; ownerUid stays theirs (isValidJournal) and createdAt never changes
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && canWrite()
+        && isValidJournal(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+
+      // The owner, or the site admin cleaning up
+      allow delete: if signedIn()
+        && (resource.data.ownerUid == request.auth.uid
+          || (get(userPath(request.auth.uid)).data.get('role', '') == 'platform_admin'
+            && get(userPath(request.auth.uid)).data.status == 'active'));
+
+      // { lat, lng, accuracy (metres), savedAt }: the exact farm, for the owner only
+      match /private/{docId} {
+
+        function journalPath() {
+          return /databases/$(database)/documents/cropJournals/$(journalId);
+        }
+
+        allow read: if docId == 'location'
+          && signedIn() && get(journalPath()).data.ownerUid == request.auth.uid;
+
+        // getAfter: the location may be saved in the same batch as a new journal
+        allow create, update: if docId == 'location'
+          && signedIn() && getAfter(journalPath()).data.ownerUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['lat', 'lng', 'accuracy', 'savedAt'])
+          && request.resource.data.keys().hasAll(['lat', 'lng', 'accuracy', 'savedAt'])
+          && request.resource.data.lat is number
+          && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
+          && request.resource.data.lng is number
+          && request.resource.data.lng >= -180 && request.resource.data.lng <= 180
+          && request.resource.data.accuracy is number
+          && request.resource.data.accuracy >= 0 && request.resource.data.accuracy <= 100000
+          && request.resource.data.savedAt == request.time;
+
+        allow delete: if signedIn() && get(journalPath()).data.ownerUid == request.auth.uid;
+      }
+    }
+
     // ---------- traffic (daily visit totals) ----------
     // Written only by the site's server (/api/hit) with its own key, which skips these rules.
     // No browser may write them; only the site owner reads them in the studio.
