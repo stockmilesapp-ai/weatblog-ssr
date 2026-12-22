@@ -5,6 +5,7 @@ import { Avatar } from "@/components/comments/Avatar";
 import { GoogleG, SpinnerIcon } from "@/components/comments/icons";
 import { signIn, signOut, useAuth } from "@/lib/client/auth";
 import { WE_FARM_AT_PATH } from "@/components/WeFarmAtLink";
+import { JournalForm } from "./JournalForm";
 
 export const NEW_JOURNAL_PATH = `${WE_FARM_AT_PATH}/new`;
 
@@ -96,9 +97,20 @@ export function StartActions({ step }: { step: "start" | "new" }) {
   );
 }
 
-/** First name of the signed-in reader, for the welcome line on /we-farm-at/new */
+/** The welcome line on /we-farm-at/new */
 export function Greeting() {
-  const { viewer } = useAuth();
+  const { status, viewer } = useAuth();
   const first = viewer?.name?.split(" ")[0];
-  return first ? <>Welcome, {first}. Let’s start your first crop.</> : <>Let’s start your first crop.</>;
+  if (status === "signed-out") return <>Sign in with Google to start your crop journal.</>;
+  return first ? <>Welcome, {first}. Tell other farmers about this crop.</> : <>Tell other farmers about this crop.</>;
+}
+
+/** The crop form under the poster, once we know the farmer is signed in */
+export function NewJournal() {
+  const { status, viewer } = useAuth();
+  if (status === "loading") {
+    return <div role="status" aria-label="Loading the form" className="h-96 animate-pulse rounded-2xl bg-paper motion-reduce:animate-none" />;
+  }
+  if (!viewer || viewer.status === "blocked") return null;
+  return <JournalForm viewer={viewer} />;
 }

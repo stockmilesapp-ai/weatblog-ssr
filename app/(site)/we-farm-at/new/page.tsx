@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Poster } from "@/components/weFarmAt/Poster";
-import { Greeting, StartActions } from "@/components/weFarmAt/StartPanel";
+import { Greeting, NewJournal, StartActions } from "@/components/weFarmAt/StartPanel";
 
 export const metadata: Metadata = {
   title: "Start a crop journal",
@@ -9,13 +9,16 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
-/** Where the crop form will go. For now a welcome line, or sign-in when signed out. */
+/** The crop form for a signed-in farmer; sign-in in the poster when signed out. */
 export default function NewJournalPage() {
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-8 pb-16">
       <Poster title="Start a crop journal" actions={<StartActions step="new" />}>
-        <Greeting /> The crop form is coming soon.
+        <Greeting />
       </Poster>
+      <section aria-label="Crop details" className="mt-8">
+        <NewJournal />
+      </section>
     </main>
   );
 }
