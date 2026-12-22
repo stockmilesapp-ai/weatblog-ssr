@@ -235,7 +235,6 @@ Keyboard focus is a 2px leaf outline with a 2px offset on every focusable elemen
 ### Don't:
 - **Don't** add shadows, gradients, glass or cards to the frame. Story cards in story lists (the home grid, "More from" and the writer page) and the home dropdown are the only cards and shadows; don't spread them to other parts of reading pages.
 - **Don't** add a fifth category hue, or a coloured bar down one side of a card.
-- **Don't** show view counts to readers.
 - **Don't** load any web font other than the Pacifico logo.
 - **Don't** put an eyebrow label above a heading.
 - **Do** check both Day and Night on desktop and mobile, including the Studio preview.
