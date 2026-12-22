@@ -206,6 +206,9 @@ On post pages only: a white pill with a line ring and the card shadow (`0 8px 24
 ### Story page (`/story`)
 The platform's story in the same quiet frame: a display headline, the route line, Veera's intro and avatar link, then ruled lists ("Two tracks, one notebook", "Built from scratch") instead of card grids, "What's next", and a signature. True facts only.
 
+### We Farm At (`/we-farm-at`, `/we-farm-at/new`)
+One compact poster instead of a page header: a paper band (rounded-2xl, line border, no shadow) with the soil heading (24px, 30px from tablet) and one line of ink at 80% on the left, and the actions on the right (on phones under the text, full width). Signed out: the white "Continue with Google" button and "Your email is never shown". Signed in: the solid ledger-navy "Start a crop journal" button (40px, 44px on touch, the header button's hover and press states), and under it a 28px photo, the full name and a small "Sign out" button. While sign-in is being checked, grey bars of the same size stand in, so nothing jumps. Then the soil rule and "Crop journals", every farmer's journal, readable by everyone and editable only by its owner. Crop journals are their own kind of document, never blog posts in the Farming category. `/we-farm-at/new` uses the same poster for the crop form's place, and is kept out of search results. The poster is the one card outside story lists and the home dropdown.
+
 ### Writer card (`WriterCard`)
 The handshake after a post. A hairline rule above, a 48px avatar, "Written by", the name in soil, and "All stories →" in leaf.
 
