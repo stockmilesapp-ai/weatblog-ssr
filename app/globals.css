@@ -22,6 +22,11 @@
   --wb-category-blue: #345d94;
   --wb-category-clay: #904c15;
   --wb-category-violet: #70439b;
+  /* Ledger navy: only for the We Farm At section (farm accounts) */
+  --wb-ledger: #1f4e79;
+  --wb-ledger-hover: #183f63;
+  --wb-ledger-press: #122f4a;
+  --wb-on-ledger: #ffffff;
   --color-comment-red: #b42318;
   --color-comment-saffron: #ad420c;
   --color-comment-green: #166e36;
@@ -50,6 +55,10 @@
   --wb-category-blue: #a7caff;
   --wb-category-clay: #efb77e;
   --wb-category-violet: #cdb2ff;
+  --wb-ledger: #a9cdf2;
+  --wb-ledger-hover: #c2dcf6;
+  --wb-ledger-press: #8fbbe8;
+  --wb-on-ledger: #0f2740;
   --color-comment-red: #ffaba3;
   --color-comment-saffron: #ffba82;
   --color-comment-green: #8dddab;
@@ -68,6 +77,10 @@
   --color-control: var(--wb-control);
   --color-leaf: var(--wb-leaf);
   --color-soil: var(--wb-soil);
+  --color-ledger: var(--wb-ledger);
+  --color-ledger-hover: var(--wb-ledger-hover);
+  --color-ledger-press: var(--wb-ledger-press);
+  --color-on-ledger: var(--wb-on-ledger);
   --color-danger: var(--color-comment-red);
   --font-editorial: Georgia, "Times New Roman", serif;
   --font-logo: var(--font-pacifico), cursive;

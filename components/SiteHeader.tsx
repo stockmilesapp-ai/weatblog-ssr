@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { AppearanceMenu } from "./Appearance";
+import { WeFarmAtButton, WeFarmAtLink } from "./WeFarmAtLink";
 
 export function SiteHeader() {
   return (
@@ -10,6 +12,10 @@ export function SiteHeader() {
           <span className="hidden border-l border-line pl-4 font-editorial text-base text-muted italic md:inline">From Code to Crops</span>
         </Link>
         <nav aria-label="Site" className="flex items-center gap-2 sm:gap-5">
+          {/* usePathname waits for the address on pages like /@handle, so the plain button stands in */}
+          <Suspense fallback={<WeFarmAtButton />}>
+            <WeFarmAtLink />
+          </Suspense>
           <Link href="/story" className="py-2 text-sm font-semibold text-leaf underline-offset-4 hover:underline">Story</Link>
           <AppearanceMenu />
         </nav>
