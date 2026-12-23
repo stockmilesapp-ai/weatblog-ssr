@@ -1,6 +1,6 @@
 "use client";
 
-// Comments under a post, ported from the old app (features/comments/CommentsSection.tsx and
+// Comments under a post or a crop journal, ported from the old app (features/comments/CommentsSection.tsx and
 // pages/writer/WriterPostPage.tsx PostComments). Everyone can read; writing needs Google sign-in.
 // The editor is its own chunk: it downloads only when a signed-in reader can write.
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
@@ -23,16 +23,17 @@ export default function CommentsPanel(props: CommentsProps) {
   async function load() {
     setLoaded({ status: "loading" });
     try {
-      setLoaded({ status: "ready", comments: await loadComments(props.postId) });
+      setLoaded({ status: "ready", comments: await loadComments(props.target) });
     } catch (e) {
       console.error("loadComments failed", e);
       setLoaded({ status: "error" });
     }
   }
 
+  const { collection, id } = props.target;
   useEffect(() => {
     let active = true;
-    loadComments(props.postId).then(
+    loadComments({ collection, id }).then(
       (comments) => active && setLoaded({ status: "ready", comments }),
       (e) => {
         console.error("loadComments failed", e);
@@ -42,7 +43,7 @@ export default function CommentsPanel(props: CommentsProps) {
     return () => {
       active = false;
     };
-  }, [props.postId]);
+  }, [collection, id]);
 
   // Opened by a #comments link: the story's cards above may have grown the page since the jump,
   // so go to the comments again once they're here
@@ -97,8 +98,8 @@ function toAuthor(viewer: Viewer) {
 }
 
 function Ready({
-  postId,
-  postOwnerUid,
+  target,
+  ownerUid,
   closed,
   comments,
   setComments,
@@ -108,22 +109,23 @@ function Ready({
 }) {
   const { status, viewer, signingIn, error } = useAuth();
   const full = comments.length >= MAX_COMMENTS;
-  const canModerate = !!viewer && (viewer.uid === postOwnerUid || viewer.role === "platform_admin");
+  const canModerate = !!viewer && (viewer.uid === ownerUid || viewer.role === "platform_admin");
+  const noun = target.collection === "posts" ? "post" : "journal";
 
   async function submit(html: string) {
     if (!viewer) return;
     try {
-      const comment = await addComment(postId, toAuthor(viewer), html);
+      const comment = await addComment(target, toAuthor(viewer), html);
       setComments((list) => [comment, ...list]);
     } catch (e) {
       console.error("addComment failed", e);
       if (e instanceof FirebaseError && e.code === "permission-denied") {
         // Full or closed in the meantime? Show the fresh list and say why
-        const fresh = await loadComments(postId).catch(() => null);
+        const fresh = await loadComments(target).catch(() => null);
         if (fresh) setComments(() => fresh);
         throw new Error(
           fresh && fresh.length >= MAX_COMMENTS
-            ? "Comments are full for this post."
+            ? `Comments are full for this ${noun}.`
             : "Your comment couldn’t be posted. Comments may be closed, or your account can’t comment.",
         );
       }
@@ -134,7 +136,7 @@ function Ready({
   async function remove(comment: PostComment) {
     if (!window.confirm("Delete this comment?")) return;
     try {
-      await deleteComment(postId, comment.id);
+      await deleteComment(target, comment.id);
       setComments((list) => list.filter((c) => c.id !== comment.id));
     } catch (e) {
       console.error("deleteComment failed", e);
@@ -145,9 +147,11 @@ function Ready({
   return (
     <>
       {closed ? (
-        <Notice>Comments are closed for this post.</Notice>
+        <Notice>Comments are closed for this {noun}.</Notice>
       ) : full ? (
-        <Notice>Comments are full for this post ({MAX_COMMENTS}).</Notice>
+        <Notice>
+          Comments are full for this {noun} ({MAX_COMMENTS}).
+        </Notice>
       ) : status === "loading" ? null : !viewer ? (
         <div className="flex flex-col items-start gap-2 rounded-xl border border-line bg-surface/60 p-4">
           <p className="text-sm text-muted">Sign in with Google to join the conversation.</p>
@@ -179,7 +183,7 @@ function Ready({
             }
           >
             <CommentEditor
-              draftKey={`weatblog-comment-draft:${postId}`}
+              draftKey={`weatblog-comment-draft:${target.collection === "posts" ? "" : "journal:"}${target.id}`}
               onSubmit={submit}
               footer={
                 <div className="flex min-w-0 flex-col gap-1">
@@ -262,7 +266,7 @@ function CommentItem({ comment, canDelete, onDelete }: { comment: PostComment; c
   );
 }
 
-/** If the editor fails, the post page must not: show a message here instead. */
+/** If the editor fails, the page must not: show a message here instead. */
 class EditorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {

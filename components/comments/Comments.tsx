@@ -1,13 +1,15 @@
 "use client";
 
 import { lazy, Suspense, useState, useSyncExternalStore } from "react";
+import type { CommentTarget } from "./commentData";
 import { MessageIcon, SpinnerIcon } from "./icons";
 
 // Same as the old app: the comments document is read only when the reader taps "Comments".
 // Until then nothing about Firebase downloads, so the post page stays light.
 const CommentsPanel = lazy(() => import("./CommentsPanel"));
 
-export type CommentsProps = { postId: string; postOwnerUid: string; closed: boolean };
+/** target: the post or journal; ownerUid: its writer or farmer, who may delete any comment */
+export type CommentsProps = { target: CommentTarget; ownerUid: string; closed: boolean };
 
 // A link to the post ending in #comments (the studio's "Reply on the post") opens them at once
 const onHashChange = (notify: () => void) => {

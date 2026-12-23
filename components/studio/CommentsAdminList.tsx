@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Avatar } from "@/components/comments/Avatar";
-import { deleteComment } from "@/components/comments/commentData";
+import { deleteComment, postTarget } from "@/components/comments/commentData";
 import { SpinnerIcon, TrashIcon } from "@/components/comments/icons";
 import { sanitizeComment } from "@/components/comments/sanitizeComment";
 import type { Viewer } from "@/lib/client/auth";
@@ -102,7 +102,7 @@ export default function CommentsAdminList({ viewer }: { viewer: Viewer }) {
     setDeleting(key);
     setProblem(null);
     try {
-      await deleteComment(comment.postId, comment.id);
+      await deleteComment(postTarget(comment.postId), comment.id);
       setLoaded((prev) =>
         prev && "data" in prev
           ? {

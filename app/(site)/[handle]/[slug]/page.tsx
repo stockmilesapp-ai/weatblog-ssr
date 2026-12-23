@@ -135,7 +135,7 @@ export default async function PostPage({ params }: PageProps<"/[handle]/[slug]">
             <LikeButton postId={post.id} initialLikes={likes} />
             <ShareButtons url={shareUrl} title={post.title} />
           </div>
-          <Comments postId={post.id} postOwnerUid={writer.uid} closed={post.commentsClosed} />
+          <Comments target={{ collection: "posts", id: post.id }} ownerUid={writer.uid} closed={post.commentsClosed} />
         </div>
         <div className="mt-10">
           <WriterCard writer={writer} />

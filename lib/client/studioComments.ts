@@ -2,7 +2,7 @@
 // and how many answers their blocks have. Only reads; deleting a comment is commentData's
 // deleteComment, which the rules allow the post's writer for any comment on their post.
 import { collection, getDocs, query, where } from "firebase/firestore/lite";
-import { loadComments, type PostComment } from "@/components/comments/commentData";
+import { loadComments, postTarget, type PostComment } from "@/components/comments/commentData";
 import { db } from "@/lib/client/firebase";
 import { listMyPosts, type StudioPost } from "@/lib/client/studioPosts";
 
@@ -23,7 +23,7 @@ export type StudioOverview = {
 export async function loadStudioOverview(uid: string): Promise<StudioOverview> {
   const [posts, answers] = await Promise.all([listMyPosts(uid), countAnswers(uid)]);
   const perPost = await Promise.all(
-    posts.map(async (post) => (await loadComments(post.id)).map((c) => ({ ...c, postId: post.id }))),
+    posts.map(async (post) => (await loadComments(postTarget(post.id))).map((c) => ({ ...c, postId: post.id }))),
   );
   const comments = perPost.flat().sort((a, b) => (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0));
   return { posts, comments, answers };

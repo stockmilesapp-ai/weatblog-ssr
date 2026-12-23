@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Avatar } from "@/components/comments/Avatar";
+import { Comments } from "@/components/comments/Comments";
 import { PhasePill } from "@/components/weFarmAt/JournalList";
 import { Ledger, RoundsSection } from "@/components/weFarmAt/Ledger";
 import { RoundList } from "@/components/weFarmAt/RoundBox";
@@ -148,6 +149,11 @@ export default async function JournalPage({ params }: PageProps<"/we-farm-at/[id
           />
         </Suspense>
       </section>
+
+      {/* Readers' questions and the farmer's answers: the post comments, on this journal */}
+      <div className="mt-10 border-t border-soil/20 pt-8">
+        <Comments target={{ collection: "cropJournals", id: journal.id }} ownerUid={journal.ownerUid} closed={false} />
+      </div>
     </main>
   );
 }

@@ -1,5 +1,6 @@
-// Comment data, ported from the old app (features/comments/comments.ts).
-// All comments of a post live in one document: posts/{postId}/comments/main
+// Comment data, ported from the old app (features/comments/comments.ts). Posts and We Farm At crop
+// journals share it. All comments of a post (or journal) live in one document:
+// posts/{postId}/comments/main or cropJournals/{journalId}/comments/main
 //   { items: { <id>: { uid, name, photo, handle, html, at } }, lastId, updatedAt }
 // lastId names the one comment a write adds or removes, so the rules can check it. At most 50.
 import { Timestamp, deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc } from "firebase/firestore/lite";
@@ -24,11 +25,15 @@ export type PostComment = {
 
 export type CommentAuthor = { uid: string; name: string | null; photo: string | null; handle: string | null };
 
-const commentsRef = (postId: string) => doc(db, "posts", postId, "comments", "main");
+/** What is commented on: a post, or a crop journal */
+export type CommentTarget = { collection: "posts" | "cropJournals"; id: string };
+export const postTarget = (id: string): CommentTarget => ({ collection: "posts", id });
+
+const commentsRef = (target: CommentTarget) => doc(db, target.collection, target.id, "comments", "main");
 
 /** Newest first. One read. */
-export async function loadComments(postId: string): Promise<PostComment[]> {
-  const snap = await getDoc(commentsRef(postId));
+export async function loadComments(target: CommentTarget): Promise<PostComment[]> {
+  const snap = await getDoc(commentsRef(target));
   const items = (snap.data()?.items ?? {}) as Record<string, Record<string, unknown>>;
   return Object.entries(items)
     .map(([id, c]) => ({
@@ -51,10 +56,10 @@ function newCommentId() {
 }
 
 /** The first comment creates the document, later ones merge into it. Name and photo come from Google. */
-export async function addComment(postId: string, author: CommentAuthor, html: string): Promise<PostComment> {
+export async function addComment(target: CommentTarget, author: CommentAuthor, html: string): Promise<PostComment> {
   const id = newCommentId();
   await setDoc(
-    commentsRef(postId),
+    commentsRef(target),
     {
       items: { [id]: { ...author, html, at: serverTimestamp() } },
       lastId: id,
@@ -65,9 +70,9 @@ export async function addComment(postId: string, author: CommentAuthor, html: st
   return { id, ...author, html, at: new Date() };
 }
 
-/** Your own, or any comment if you are the post's writer or the admin. */
-export async function deleteComment(postId: string, id: string) {
-  await updateDoc(commentsRef(postId), {
+/** Your own, or any comment if you are the post's writer (the journal's farmer) or the admin. */
+export async function deleteComment(target: CommentTarget, id: string) {
+  await updateDoc(commentsRef(target), {
     [`items.${id}`]: deleteField(),
     lastId: id,
     updatedAt: serverTimestamp(),
