@@ -71,6 +71,7 @@ const encode = (value) => {
   if (typeof value === "boolean") return { booleanValue: value };
   if (typeof value === "number") return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
   if (Array.isArray(value)) return { arrayValue: { values: value.map(encode) } };
+  if (Buffer.isBuffer(value)) return { bytesValue: value.toString("base64") };
   return { stringValue: String(value) };
 };
 const fields = (data) => Object.fromEntries(Object.entries(data).map(([k, v]) => [k, encode(v)]));
@@ -650,6 +651,91 @@ await allow("the owner undoes the old settlement", commit(as.reader, [del(OLD)])
 await commit(OWNER, [set("users/reader2", { role: "reader", status: "blocked" }), set(journalPath("ledgerjournal0000002"), journal({ ownerUid: "reader2" }))]);
 await refuse("a blocked owner adds an entry",
   commit(as.reader2, [create(`cropJournals/ledgerjournal0000002/entries/${nextEntry()}`, entry(), ["createdAt", "updatedAt"])]));
+await commit(OWNER, [set("users/reader2", { role: "reader", status: "active" })]);
+
+// ---------- notes/{id}: the timeline, and noteImages/{id}: their photos as bytes ----------
+
+const notePath = (journal, id) => `cropJournals/${journal}/notes/${id}`;
+const photoPath = (journal, id) => `cropJournals/${journal}/noteImages/${id}`;
+const note = (extra = {}) => ({ notedOn: "2026-08-14", text: "First flowers on the east rows.", imageIds: [], ...extra });
+let noteNo = 1;
+const nextNote = () => `note${String(noteNo++).padStart(16, "0")}`;
+const addNote = (t, data, id = nextNote(), journalId = LEDGER) =>
+  commit(t, [create(notePath(journalId, id), data, ["createdAt", "updatedAt"])]);
+const PHOTO = "photo000000000000001";
+const NOTE1 = "note0000000000000000";
+const photo = (extra = {}) => ({ noteId: NOTE1, mime: "image/webp", variant: "full", width: 1600, height: 1200, bytes: Buffer.alloc(2048, 7), ...extra });
+const small = (extra = {}) => ({ noteId: NOTE1, mime: "image/webp", variant: "small", bytes: Buffer.alloc(512, 7), ...extra });
+const addPhoto = (t, id, data, journalId = LEDGER) => commit(t, [create(photoPath(journalId, id), data, ["createdAt"])]);
+
+await allow("the owner adds a note with no money", addNote(as.reader, note(), NOTE1));
+await allow("the owner adds a photo, full size, as bytes", addPhoto(as.reader, PHOTO, photo()));
+await allow("the owner adds its small copy", addPhoto(as.reader, `${PHOTO}_sm`, small()));
+await allow("the owner adds a note with only photos",
+  addNote(as.reader, note({ text: "", imageIds: [PHOTO, "photo000000000000002"] })));
+await allow("the owner adds a note with 4 photos",
+  addNote(as.reader, note({ imageIds: ["photo000000000000001", "photo000000000000002", "photo000000000000003", "photo000000000000004"] })));
+await allow("a note of 4,000 characters", addNote(as.reader, note({ text: "x".repeat(4000) })));
+await refuse("a note with 5 photos",
+  addNote(as.reader, note({ imageIds: ["photo000000000000001", "photo000000000000002", "photo000000000000003", "photo000000000000004", "photo000000000000005"] })));
+await refuse("a note with no text and no photos", addNote(as.reader, note({ text: "" })));
+await refuse("a note over 4,000 characters", addNote(as.reader, note({ text: "x".repeat(4001) })));
+await refuse("a photo id that isn't an auto-ID", addNote(as.reader, note({ imageIds: ["../images/x"] })));
+await refuse("a bad photo id in the fourth place",
+  addNote(as.reader, note({ imageIds: ["photo000000000000001", "photo000000000000002", "photo000000000000003", "bad"] })));
+await refuse("photo ids that aren't a list", addNote(as.reader, note({ imageIds: "photo000000000000001" })));
+await refuse("a note date in another format", addNote(as.reader, note({ notedOn: "14/08/2026" })));
+await refuse("a note with an unknown field", addNote(as.reader, note({ amount: 500 })));
+await refuse("a note with an id that isn't an auto-ID", addNote(as.reader, note(), "short"));
+await refuse("a note's createdAt set by the browser",
+  commit(as.reader, [create(notePath(LEDGER, nextNote()), note({ createdAt: "2026-01-01" }), ["updatedAt"])]));
+await refuse("another reader adds a note to Rani's journal", addNote(as.reader2, note()));
+await refuse("a signed-out visitor adds a note", addNote(as.none, note()));
+await refuse("an anonymous session adds a note", addNote(as.anon, note()));
+await refuse("a note in a journal that doesn't exist", addNote(as.reader, note(), nextNote(), "nojournal00000000001"));
+
+await allow("a signed-out visitor reads a note", read(as.none, notePath(LEDGER, NOTE1)));
+await allow("the owner edits a note", commit(as.reader, [patch(notePath(LEDGER, NOTE1), { text: "Flowers on all rows now." }, ["updatedAt"])]));
+await allow("the owner adds a photo to a note later",
+  commit(as.reader, [patch(notePath(LEDGER, NOTE1), { imageIds: [PHOTO] }, ["updatedAt"])]));
+await refuse("the owner empties a note completely",
+  commit(as.reader, [patch(notePath(LEDGER, NOTE1), { text: "", imageIds: [] }, ["updatedAt"])]));
+await refuse("the owner changes when a note was created",
+  commit(as.reader, [patch(notePath(LEDGER, NOTE1), { text: "x" }, ["createdAt", "updatedAt"])]));
+await refuse("an edit without the server's time",
+  commit(as.reader, [patch(notePath(LEDGER, NOTE1), { text: "x", updatedAt: "2026-01-01" })]));
+await refuse("another reader edits a note", commit(as.reader2, [patch(notePath(LEDGER, NOTE1), { text: "x" }, ["updatedAt"])]));
+
+// Photos
+await allow("a signed-out visitor reads a photo", read(as.none, photoPath(LEDGER, PHOTO)));
+await allow("a JPEG photo", addPhoto(as.reader, "photo000000000000002", photo({ mime: "image/jpeg" })));
+await allow("a photo of 700 KB", addPhoto(as.reader, "photo000000000000003", photo({ bytes: Buffer.alloc(700 * 1024, 1) })));
+await refuse("a photo over 700 KB", addPhoto(as.reader, "photo000000000000004", photo({ bytes: Buffer.alloc(700 * 1024 + 1, 1) })));
+await refuse("a photo with no bytes", addPhoto(as.reader, "photo000000000000004", photo({ bytes: Buffer.alloc(0) })));
+await refuse("a photo stored as base64 text", addPhoto(as.reader, "photo000000000000004", photo({ bytes: Buffer.alloc(64, 1).toString("base64") })));
+await refuse("a PNG or other kind of file", addPhoto(as.reader, "photo000000000000004", photo({ mime: "image/png" })));
+await refuse("a full photo wider than 1600px", addPhoto(as.reader, "photo000000000000004", photo({ width: 4000 })));
+await refuse("a full photo without its size", addPhoto(as.reader, "photo000000000000004", without(photo(), "height")));
+await refuse("a full photo marked small", addPhoto(as.reader, "photo000000000000004", photo({ variant: "small" })));
+await refuse("a small copy with a full photo's fields", addPhoto(as.reader, "photo000000000000004_sm", photo({ variant: "small" })));
+await refuse("a photo with an id that isn't an auto-ID", addPhoto(as.reader, "photo", photo()));
+await refuse("a photo for a note id that isn't an auto-ID", addPhoto(as.reader, "photo000000000000004", photo({ noteId: "x" })));
+await refuse("a photo with an unknown field", addPhoto(as.reader, "photo000000000000004", photo({ caption: "flowers" })));
+await refuse("a photo's createdAt set by the browser",
+  commit(as.reader, [create(photoPath(LEDGER, "photo000000000000004"), photo({ createdAt: "2026-01-01" }))]));
+await refuse("another reader adds a photo to Rani's journal", addPhoto(as.reader2, "photo000000000000004", photo()));
+await refuse("a signed-out visitor adds a photo", addPhoto(as.none, "photo000000000000004", photo()));
+await refuse("the owner replaces a saved photo with another valid one",
+  commit(as.reader, [set(photoPath(LEDGER, PHOTO), photo({ bytes: Buffer.alloc(16, 2) }), ["createdAt"])]));
+await refuse("another reader deletes a photo", commit(as.reader2, [del(photoPath(LEDGER, PHOTO))]));
+await refuse("another reader deletes a note", commit(as.reader2, [del(notePath(LEDGER, NOTE1))]));
+await allow("the owner deletes a note and its photos in one batch",
+  commit(as.reader, [del(notePath(LEDGER, NOTE1)), del(photoPath(LEDGER, PHOTO)), del(photoPath(LEDGER, `${PHOTO}_sm`))]));
+
+// A blocked owner can no longer add notes or photos
+await commit(OWNER, [set("users/reader2", { role: "reader", status: "blocked" })]);
+await refuse("a blocked owner adds a note", addNote(as.reader2, note(), nextNote(), "ledgerjournal0000002"));
+await refuse("a blocked owner adds a photo", addPhoto(as.reader2, PHOTO, photo(), "ledgerjournal0000002"));
 await commit(OWNER, [set("users/reader2", { role: "reader", status: "active" })]);
 
 // ---------- traffic ----------

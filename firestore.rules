@@ -860,6 +860,74 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/cropJournals/$(journalId)).data.ownerUid == request.auth.uid;
       }
 
+      // ---------- notes/{noteId}: the crop's timeline ----------
+      // { notedOn, text, imageIds, createdAt, updatedAt }. What the farmer saw or did on a day,
+      // with or without money: text, photos or both. imageIds: up to 4 ids of noteImages below,
+      // in the order shown. Everyone reads them; only the journal's owner writes them.
+      match /notes/{noteId} {
+
+        function isImageId(ids, i) {
+          return ids.size() <= i || isPostId(ids[i]);
+        }
+
+        function isValidNote(d) {
+          let fields = ['notedOn', 'text', 'imageIds', 'createdAt', 'updatedAt'];
+          let ids = d.imageIds;
+          return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+            && isDay(d.notedOn)
+            && isText(d.text, 0, 4000)
+            && ids is list && ids.size() <= 4
+            && isImageId(ids, 0) && isImageId(ids, 1) && isImageId(ids, 2) && isImageId(ids, 3)
+            && (d.text.size() > 0 || ids.size() > 0)
+            && d.updatedAt == request.time;
+        }
+
+        allow read: if true;
+
+        allow create: if isPostId(noteId)
+          && isJournalOwner()
+          && isValidNote(request.resource.data)
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if isJournalOwner()
+          && isValidNote(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt;
+
+        allow delete: if signedIn()
+          && get(/databases/$(database)/documents/cropJournals/$(journalId)).data.ownerUid == request.auth.uid;
+      }
+
+      // ---------- noteImages/{id}: the photos in notes, stored as bytes (no Storage) ----------
+      // noteImages/{id} (full, longest side up to 1600px) and noteImages/{id}_sm (small, 400px),
+      // { noteId, mime, variant, width, height (full only), bytes, createdAt }. A photo is saved
+      // when it is picked, before its note, so the note need not exist yet. Photos never change:
+      // a new photo gets a new id. Public like the journal; only its owner adds or deletes them.
+      match /noteImages/{imageId} {
+
+        function isValidNoteImage(d) {
+          let full = imageId.matches('[A-Za-z0-9]{20}');
+          let keys = full
+            ? ['noteId', 'mime', 'variant', 'width', 'height', 'bytes', 'createdAt']
+            : ['noteId', 'mime', 'variant', 'bytes', 'createdAt'];
+          return (full || imageId.matches('[A-Za-z0-9]{20}_sm'))
+            && d.keys().hasOnly(keys) && d.keys().hasAll(keys)
+            && isPostId(d.noteId)
+            && d.variant == (full ? 'full' : 'small')
+            && d.mime in ['image/webp', 'image/jpeg']
+            && d.bytes is bytes && d.bytes.size() > 0 && d.bytes.size() <= 700 * 1024
+            && d.createdAt == request.time
+            && (!full || (d.width is int && d.width > 0 && d.width <= 1600
+              && d.height is int && d.height > 0 && d.height <= 1600));
+        }
+
+        allow read: if true;
+
+        allow create: if isJournalOwner() && isValidNoteImage(request.resource.data);
+
+        allow delete: if signedIn()
+          && get(/databases/$(database)/documents/cropJournals/$(journalId)).data.ownerUid == request.auth.uid;
+      }
+
       // ---------- settlement/main: the old single settlement (before rounds) ----------
       // Kept readable and deletable so a test settlement saved before rounds can be undone.
       // Nothing new can be saved here.
