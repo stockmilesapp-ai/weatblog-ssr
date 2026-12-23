@@ -7,9 +7,11 @@ import { PhasePill } from "@/components/weFarmAt/JournalList";
 import { Ledger, RoundsSection } from "@/components/weFarmAt/Ledger";
 import { RoundList } from "@/components/weFarmAt/RoundBox";
 import { LedgerSheet } from "@/components/weFarmAt/LedgerSheet";
+import { Notes, NotesSection } from "@/components/weFarmAt/Notes";
+import { NotesTimeline } from "@/components/weFarmAt/NotesTimeline";
 import { OwnerNote } from "@/components/weFarmAt/OwnerNote";
 import { journalPath, WE_FARM_AT_PATH } from "@/lib/weFarmAt";
-import { acresLabel, formatDay, getEntries, getJournal, getJournals, getRounds, type CropJournal } from "@/lib/cropJournals";
+import { acresLabel, formatDay, getEntries, getJournal, getJournals, getNotes, getRounds, type CropJournal } from "@/lib/cropJournals";
 import { SITE_NAME, SITE_SHARE_IMAGE } from "@/lib/site";
 
 // The page reads the address to find the journal, so it may wait for the data (as post pages do)
@@ -55,7 +57,7 @@ export async function generateMetadata({ params }: PageProps<"/we-farm-at/[id]">
 export default async function JournalPage({ params }: PageProps<"/we-farm-at/[id]">) {
   const journal = await load(params);
   if (!journal) notFound();
-  const [entries, rounds] = await Promise.all([getEntries(journal.id), getRounds(journal.id)]);
+  const [entries, rounds, notes] = await Promise.all([getEntries(journal.id), getRounds(journal.id), getNotes(journal.id)]);
 
   const facts = [
     ["Area", acresLabel(journal.acres)],
@@ -97,9 +99,9 @@ export default async function JournalPage({ params }: PageProps<"/we-farm-at/[id
       </dl>
 
       {journal.notes && (
-        <section aria-labelledby="notes" className="mt-8">
-          <h2 id="notes" className="text-xl font-bold text-soil">
-            Notes
+        <section aria-labelledby="about-crop" className="mt-8">
+          <h2 id="about-crop" className="text-xl font-bold text-soil">
+            About this crop
           </h2>
           <p className="mt-2 max-w-prose leading-relaxed whitespace-pre-line text-ink">{journal.notes}</p>
         </section>
@@ -134,6 +136,18 @@ export default async function JournalPage({ params }: PageProps<"/we-farm-at/[id
           />
         </Suspense>
       </section>
+
+      <Suspense
+        fallback={
+          notes.length > 0 && (
+            <NotesSection>
+              <NotesTimeline notes={notes} rounds={rounds} />
+            </NotesSection>
+          )
+        }
+      >
+        <Notes journalId={journal.id} ownerUid={journal.ownerUid} notes={notes} rounds={rounds} />
+      </Suspense>
     </main>
   );
 }

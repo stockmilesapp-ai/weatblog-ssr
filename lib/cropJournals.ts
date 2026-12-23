@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import { getDocument, listDocuments, queryGroup, queryNewest, type Doc } from "./firestore";
 import { byDate, byRound, hasEnded, phaseOf, todayInIndia, toEntry, toRound, type LedgerEntry, type Phase, type Round } from "./ledger";
+import { byNewest, toNote, type JournalNote } from "./notes";
 import { POST_LIFE } from "./posts";
 
 // We Farm At crop journals, read on the server as a signed-out visitor (the rules make them
@@ -90,6 +91,18 @@ export async function getEntries(journalId: string): Promise<LedgerEntry[]> {
   if (!/^[A-Za-z0-9]{20}$/.test(journalId)) return [];
   const docs = await listDocuments(`cropJournals/${journalId}/entries`, 300);
   return docs.flatMap(({ id, data }) => toEntry(id, data) ?? []).sort(byDate);
+}
+
+/** The journal's field notes, newest first. If they can't be read, the page shows without them. */
+export async function getNotes(journalId: string): Promise<JournalNote[]> {
+  "use cache";
+  cacheLife(POST_LIFE);
+  if (!/^[A-Za-z0-9]{20}$/.test(journalId)) return [];
+  const docs = await listDocuments(`cropJournals/${journalId}/notes`, 500).catch((error) => {
+    console.error("Reading the journal's notes failed", error);
+    return [];
+  });
+  return docs.flatMap(({ id, data }) => toNote(id, data) ?? []).sort(byNewest);
 }
 
 export { acresLabel, formatDay } from "./weFarmAt";
