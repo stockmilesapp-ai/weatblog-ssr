@@ -44,8 +44,8 @@ function check(v: Values): { errors: Errors; input: JournalInput | null } {
   if (!v.acres.trim() || !Number.isFinite(acres) || acres <= 0) errors.acres = "Enter the area in acres, for example 2.5.";
   else if (acres > LIMITS.maxAcres) errors.acres = `Enter ${LIMITS.maxAcres.toLocaleString("en-IN")} acres or less.`;
   if (!DAY.test(v.startedOn)) errors.startedOn = "Choose the day you started.";
-  if (!DAY.test(v.harvestOn)) errors.harvestOn = "Choose the day you expect to harvest.";
-  else if (DAY.test(v.startedOn) && v.harvestOn < v.startedOn) errors.harvestOn = "The harvest can’t be before the start.";
+  if (!DAY.test(v.harvestOn)) errors.harvestOn = "Choose the day you expect the crop to end.";
+  else if (DAY.test(v.startedOn) && v.harvestOn < v.startedOn) errors.harvestOn = "The end of the crop can’t be before the start.";
   if (!t(v.village)) errors.village = "Enter your village.";
   if (!t(v.district)) errors.district = "Enter your district.";
   if (Object.keys(errors).length) return { errors, input: null };
@@ -174,7 +174,7 @@ export function JournalForm({ viewer }: { viewer: Viewer }) {
         <Field id="startedOn" label="Started on" error={errors.startedOn}>
           {(p) => <input {...p} type="date" value={values.startedOn} onChange={(e) => change("startedOn")(e.target.value)} className={INPUT} />}
         </Field>
-        <Field id="harvestOn" label="Expected harvest" error={errors.harvestOn}>
+        <Field id="harvestOn" label="Expected end of crop" error={errors.harvestOn}>
           {(p) => <input {...p} type="date" value={values.harvestOn} min={values.startedOn || undefined} onChange={(e) => change("harvestOn")(e.target.value)} className={INPUT} />}
         </Field>
       </Group>

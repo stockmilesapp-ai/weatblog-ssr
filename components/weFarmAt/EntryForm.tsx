@@ -23,7 +23,7 @@ const valuesOf = (entry: LedgerEntry | null): Values =>
     : { date: today(), kind: "out", category: "", item: "", amount: "", note: "" };
 
 /** The same checks as the rules, with messages a farmer can act on */
-function check(v: Values): { errors: Errors; input: EntryInput | null } {
+function check(v: Values, settlementId: string): { errors: Errors; input: EntryInput | null } {
   const errors: Errors = {};
   if (!DAY.test(v.date)) errors.date = "Choose the day.";
   if (!CATEGORIES[v.kind].some((c) => c.value === v.category)) errors.category = "Choose what it was for.";
@@ -33,7 +33,7 @@ function check(v: Values): { errors: Errors; input: EntryInput | null } {
   if (!/^\d+$/.test(digits) || amount < 1) errors.amount = "Enter the amount in whole rupees, for example 4800.";
   else if (amount > LEDGER_LIMITS.maxAmount) errors.amount = "Enter ₹1,00,00,000 or less.";
   if (Object.keys(errors).length) return { errors, input: null };
-  return { errors, input: { date: v.date, kind: v.kind, category: v.category, item: v.item.trim(), amount, note: v.note.trim() } };
+  return { errors, input: { date: v.date, kind: v.kind, category: v.category, item: v.item.trim(), amount, note: v.note.trim(), settlementId } };
 }
 
 const failureOf = (error: unknown) =>
@@ -48,10 +48,13 @@ const failureOf = (error: unknown) =>
 export function EntryForm({
   journalId,
   entry,
+  settlementId,
   onClose,
 }: {
   journalId: string;
   entry: LedgerEntry | null;
+  /** The entry's round, kept as it is ("" for a new entry: it goes into the open round) */
+  settlementId: string;
   /** savedId: the entry to show opened in the table; null when nothing was saved */
   onClose: (result: { savedId: string | null; changed: boolean }) => void;
 }) {
@@ -87,7 +90,7 @@ export function EntryForm({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    const { errors, input } = check(values);
+    const { errors, input } = check(values, settlementId);
     setErrors(errors);
     setFailure(null);
     if (!input) {

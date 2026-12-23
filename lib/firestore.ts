@@ -95,16 +95,16 @@ export async function queryNewest(collection: string, field: string, limit: numb
   return rows.flatMap((row) => (row.document ? [toDoc(row.document)] : []));
 }
 
-/** Several documents by path in one request, as a signed-out visitor. Missing or private ones are left out. */
-export async function getDocuments(paths: string[]): Promise<Doc[]> {
-  if (!paths.length) return [];
-  const prefix = root.slice(root.indexOf("/projects/") + 1);
-  const res = await fetch(`${root}:batchGet?key=${firebaseConfig.apiKey}`, {
+/** Every document of a collection name under any document (a collection group), as a signed-out visitor */
+export async function queryGroup(collectionId: string, limit = 2000): Promise<Doc[]> {
+  const res = await fetch(`${root}:runQuery?key=${firebaseConfig.apiKey}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ documents: paths.map((p) => `${prefix}/${p}`) }),
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId, allDescendants: true }], limit } }),
   });
-  if (!res.ok) throw new Error(`Firestore batch read failed: ${res.status}`);
-  const rows: { found?: RawDoc }[] = await res.json();
-  return rows.flatMap((row) => (row.found ? [{ ...toDoc(row.found), path: row.found.name.split("/documents/")[1] }] : []));
+  if (!res.ok) throw new Error(`Firestore group query failed: ${res.status}`);
+  const rows: { document?: RawDoc }[] = await res.json();
+  return rows.flatMap((row) =>
+    row.document ? [{ ...toDoc(row.document), path: row.document.name.split("/documents/")[1] }] : [],
+  );
 }

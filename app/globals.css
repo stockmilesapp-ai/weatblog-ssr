@@ -27,6 +27,14 @@
   --wb-ledger-hover: #183f63;
   --wb-ledger-press: #122f4a;
   --wb-on-ledger: #ffffff;
+  /* Crop journal rounds: dot fill and the number on it, by round (repeating after 6). Checked
+     for colour-blind separation; the number and "Round N" carry it where a fill is pale. */
+  --wb-round-1: #1d6ec9; --wb-on-round-1: #ffffff;
+  --wb-round-2: #f47230; --wb-on-round-2: #1b1712;
+  --wb-round-3: #00b894; --wb-on-round-3: #1b1712;
+  --wb-round-4: #f2a600; --wb-on-round-4: #1b1712;
+  --wb-round-5: #ee7fac; --wb-on-round-5: #1b1712;
+  --wb-round-6: #6a4ce2; --wb-on-round-6: #ffffff;
   --color-comment-red: #b42318;
   --color-comment-saffron: #ad420c;
   --color-comment-green: #166e36;
@@ -59,6 +67,12 @@
   --wb-ledger-hover: #c2dcf6;
   --wb-ledger-press: #8fbbe8;
   --wb-on-ledger: #0f2740;
+  --wb-round-1: #338ced; --wb-on-round-1: #1b1712;
+  --wb-round-2: #e76624; --wb-on-round-2: #1b1712;
+  --wb-round-3: #00a888; --wb-on-round-3: #1b1712;
+  --wb-round-4: #d28e05; --wb-on-round-4: #1b1712;
+  --wb-round-5: #e24d8b; --wb-on-round-5: #1b1712;
+  --wb-round-6: #9887ef; --wb-on-round-6: #1b1712;
   --color-comment-red: #ffaba3;
   --color-comment-saffron: #ffba82;
   --color-comment-green: #8dddab;

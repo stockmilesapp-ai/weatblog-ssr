@@ -707,6 +707,12 @@ service cloud.firestore {
     // A farmer's journal of one crop season: its own kind of document, never a blog post.
     // Everyone can read it; only its owner can change it. The exact farm location is kept apart,
     // in private/location, which only the owner can read. Ids are browser-made auto-IDs.
+    // Every journal's rounds in one query (a collection group), for the We Farm At list: it shows
+    // which crops have ended. Rounds are public anyway; writes are under cropJournals below.
+    match /{path=**}/settlements/{settlementId} {
+      allow read: if true;
+    }
+
     match /cropJournals/{journalId} {
 
       // Signed in with an account that isn't blocked (readers and pending writers too).
@@ -772,8 +778,10 @@ service cloud.firestore {
       }
 
       // ---------- entries/{entryId}: the ledger ----------
-      // { date, kind, category, item, amount, note, createdAt, updatedAt }
+      // { date, kind, category, item, amount, note, settlementId, createdAt, updatedAt }
       // kind "out" is money spent, "in" money received. amount: whole rupees, 1 to 1 crore.
+      // settlementId: "" while the entry is in the open round, or the id of the settlement (round)
+      // it belongs to, which must exist in this journal (checked after the whole batch).
       // Everyone reads them; only the journal's owner adds, edits or deletes them.
       match /entries/{entryId} {
 
@@ -783,10 +791,17 @@ service cloud.firestore {
             || (kind == 'in' && category in ['sale', 'subsidy', 'other']);
         }
 
+        function isRound(id) {
+          return id == ''
+            || (isPostId(id)
+              && existsAfter(/databases/$(database)/documents/cropJournals/$(journalId)/settlements/$(id)));
+        }
+
         function isValidEntry(d) {
-          let fields = ['date', 'kind', 'category', 'item', 'amount', 'note', 'createdAt', 'updatedAt'];
+          let fields = ['date', 'kind', 'category', 'item', 'amount', 'note', 'settlementId', 'createdAt', 'updatedAt'];
           return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
             && isDay(d.date)
+            && isRound(d.settlementId)
             && isCategory(d.kind, d.category)
             && isText(d.item, 1, 80)
             && d.amount is int && d.amount >= 1 && d.amount <= 10000000
@@ -809,28 +824,48 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/cropJournals/$(journalId)).data.ownerUid == request.auth.uid;
       }
 
-      // ---------- settlement/main: how the season ended ----------
-      // { settledOn, quantity, unit, note, updatedAt }. The profit is not stored: it is money in
-      // minus money out from the ledger, so it can never disagree with it. Quantity is optional
-      // (null) and needs a unit when given.
-      match /settlement/{docId} {
+      // ---------- settlements/{id}: one per round ----------
+      // { round, settledOn, quantity, unit, note, final, createdAt, updatedAt }. A round closes
+      // with the entries tagged to it; final: this round ended the crop. The profit is not
+      // stored: it comes from the round's entries, so it can never disagree with them. Quantity
+      // is optional (null) and needs a unit when given. Everyone reads them; only the owner
+      // writes them. Deleting one is undoing a round: its entries are untagged in the same batch.
+      match /settlements/{settlementId} {
 
-        function isValidSettlement(d) {
-          let fields = ['settledOn', 'quantity', 'unit', 'note', 'updatedAt'];
+        function isValidRound(d) {
+          let fields = ['round', 'settledOn', 'quantity', 'unit', 'note', 'final', 'createdAt', 'updatedAt'];
           return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+            && d.round is int && d.round >= 1 && d.round <= 500
             && isDay(d.settledOn)
             && ((d.quantity == null && d.unit == '')
               || (d.quantity is number && d.quantity > 0 && d.quantity <= 10000000
                 && d.unit in ['bags', 'quintals', 'kg', 'tonnes']))
             && isText(d.note, 0, 2000)
+            && d.final is bool
             && d.updatedAt == request.time;
         }
 
-        allow read: if docId == 'main';
+        allow read: if true;
 
-        allow create, update: if docId == 'main'
+        allow create: if isPostId(settlementId)
           && isJournalOwner()
-          && isValidSettlement(request.resource.data);
+          && isValidRound(request.resource.data)
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if isJournalOwner()
+          && isValidRound(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt;
+
+        allow delete: if signedIn()
+          && get(/databases/$(database)/documents/cropJournals/$(journalId)).data.ownerUid == request.auth.uid;
+      }
+
+      // ---------- settlement/main: the old single settlement (before rounds) ----------
+      // Kept readable and deletable so a test settlement saved before rounds can be undone.
+      // Nothing new can be saved here.
+      match /settlement/{docId} {
+
+        allow read: if docId == 'main';
 
         // Undo a settlement
         allow delete: if docId == 'main' && signedIn()

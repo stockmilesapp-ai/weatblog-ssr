@@ -505,7 +505,6 @@ await allow("the site admin deletes someone's journal", commit(as.admin, [del(jo
 const LEDGER = "ledgerjournal0000001"; // Rani's journal
 await commit(OWNER, [set(journalPath(LEDGER), journal())]);
 const entryPath = (id) => `cropJournals/${LEDGER}/entries/${id}`;
-const settlementPath = `cropJournals/${LEDGER}/settlement/main`;
 const entry = (extra = {}) => ({
   date: "2026-06-25",
   kind: "out",
@@ -513,13 +512,12 @@ const entry = (extra = {}) => ({
   item: "Transplanting, 8 people",
   amount: 4800,
   note: "Rain stopped work on day one.",
+  settlementId: "",
   ...extra,
 });
 let entryNo = 1;
 const nextEntry = () => `entry${String(entryNo++).padStart(15, "0")}`;
 const addEntry = (t, data, id = nextEntry()) => commit(t, [create(entryPath(id), data, ["createdAt", "updatedAt"])]);
-const settlement = (extra = {}) => ({ settledOn: "2026-11-05", quantity: 42, unit: "bags", note: "Waited ten days for a better price.", ...extra });
-const saveSettlement = (t, data) => commit(t, [set(settlementPath, data, ["updatedAt"])]);
 
 const FIRST = "entry000000000000000";
 await allow("the owner adds money spent", addEntry(as.reader, entry(), FIRST));
@@ -558,22 +556,95 @@ await refuse("the owner breaks an entry while editing", commit(as.reader, [patch
 await refuse("another reader deletes an entry", commit(as.reader2, [del(entryPath(FIRST))]));
 await allow("the owner deletes an entry", commit(as.reader, [del(entryPath(FIRST))]));
 
-await allow("the owner settles the season", saveSettlement(as.reader, settlement()));
-await allow("a signed-out visitor reads the settlement", read(as.none, settlementPath));
-await allow("the owner settles without a quantity", saveSettlement(as.reader, settlement({ quantity: null, unit: "" })));
-await allow("a quantity of 12.5 quintals", saveSettlement(as.reader, settlement({ quantity: 12.5, unit: "quintals" })));
-await refuse("another reader settles Rani's season", saveSettlement(as.reader2, settlement()));
-await refuse("a signed-out visitor settles it", saveSettlement(as.none, settlement()));
-await refuse("a quantity without a unit", saveSettlement(as.reader, settlement({ unit: "" })));
-await refuse("a unit with no quantity", saveSettlement(as.reader, settlement({ quantity: null, unit: "bags" })));
-await refuse("an unknown unit", saveSettlement(as.reader, settlement({ unit: "baskets" })));
-await refuse("a quantity of 0", saveSettlement(as.reader, settlement({ quantity: 0 })));
-await refuse("a profit typed into the settlement", saveSettlement(as.reader, settlement({ profit: 999999 })));
-await refuse("a settlement note over 2,000 characters", saveSettlement(as.reader, settlement({ note: "x".repeat(2001) })));
-await refuse("a settlement document other than main",
-  commit(as.reader, [set(`cropJournals/${LEDGER}/settlement/other`, settlement(), ["updatedAt"])]));
-await refuse("another reader undoes the settlement", commit(as.reader2, [del(settlementPath)]));
-await allow("the owner undoes the settlement", commit(as.reader, [del(settlementPath)]));
+// ---------- rounds: settlements/{id}, and entries tagged to them ----------
+
+/** A copy of `data` without one field */
+const without = (data, key) => Object.fromEntries(Object.entries(data).filter(([k]) => k !== key));
+const roundPath = (journal, id) => `cropJournals/${journal}/settlements/${id}`;
+const round = (extra = {}) => ({ round: 1, settledOn: "2026-11-05", quantity: 42, unit: "bags", note: "Waited ten days.", final: false, ...extra });
+let roundNo = 1;
+const nextRound = () => `round${String(roundNo++).padStart(15, "0")}`;
+const tag = (entryId, settlementId) => patch(entryPath(entryId), { settlementId }, ["updatedAt"]);
+/** Settles a round of LEDGER and tags the given entries to it, in one batch, as the app does */
+const settle = (t, data, entryIds = [], id = nextRound(), journalId = LEDGER) =>
+  commit(t, [create(roundPath(journalId, id), data, ["createdAt", "updatedAt"]), ...entryIds.map((e) => tag(e, id))]);
+/** Every round of every journal, as the We Farm At list reads them (a collection group query) */
+async function listRounds(t) {
+  const res = await fetch(`${ROOT}:runQuery`, {
+    method: "POST",
+    headers: headers(t),
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "settlements", allDescendants: true }] } }),
+  });
+  if (!res.ok) return outcome(res);
+  const rows = await res.json();
+  const error = rows.find((row) => row.error)?.error;
+  if (!error) return true;
+  if (error.status === "PERMISSION_DENIED") return false;
+  throw new Error(`unexpected query error: ${JSON.stringify(error).slice(0, 300)}`);
+}
+
+const SEED_A = "entryseed00000000001";
+const SEED_B = "entryseed00000000002";
+const SEED_C = "entryseed00000000003";
+for (const id of [SEED_A, SEED_B, SEED_C]) await addEntry(as.reader, entry(), id);
+
+const R1 = "roundone000000000001";
+await allow("the owner settles round 1 and tags two entries in the same batch", settle(as.reader, round(), [SEED_A, SEED_B], R1));
+await allow("a signed-out visitor reads a round", read(as.none, roundPath(LEDGER, R1)));
+await allow("a signed-out visitor lists every journal's rounds", listRounds(as.none));
+await allow("the owner moves an entry into round 1 later", commit(as.reader, [tag(SEED_C, R1)]));
+await allow("the owner moves it back to the open round", commit(as.reader, [tag(SEED_C, "")]));
+await refuse("an entry tagged to a round that doesn't exist", commit(as.reader, [tag(SEED_C, "roundmissing00000001")]));
+await refuse("an entry tagged to a round id that isn't an auto-ID", commit(as.reader, [tag(SEED_C, "round-1")]));
+await commit(OWNER, [set(journalPath("ledgerjournal0000003"), journal()), set(roundPath("ledgerjournal0000003", "roundother000000001"), { ...round(), createdAt: "2026-11-05", updatedAt: "2026-11-05" })]);
+await refuse("an entry tagged to a round of another journal", commit(as.reader, [tag(SEED_C, "roundother000000001")]));
+await refuse("another reader tags Rani's entry", commit(as.reader2, [tag(SEED_C, R1)]));
+await refuse("an entry without settlementId (the shape before rounds)", addEntry(as.reader, without(entry(), "settlementId")));
+
+await allow("the owner settles round 2 without a quantity", settle(as.reader, round({ round: 2, quantity: null, unit: "" }), [SEED_C]));
+await allow("a final round, which ends the crop", settle(as.reader, round({ round: 3, final: true })));
+await allow("a quantity of 12.5 quintals", settle(as.reader, round({ round: 4, quantity: 12.5, unit: "quintals" })));
+await refuse("another reader settles a round of Rani's crop", settle(as.reader2, round()));
+await refuse("a signed-out visitor settles a round", settle(as.none, round()));
+await refuse("round 0", settle(as.reader, round({ round: 0 })));
+await refuse("round 1.5", settle(as.reader, round({ round: 1.5 })));
+await refuse("a round number written as text", settle(as.reader, round({ round: "1" })));
+await refuse("final written as text", settle(as.reader, round({ final: "yes" })));
+await refuse("a round without final", settle(as.reader, without(round(), "final")));
+await refuse("a quantity without a unit", settle(as.reader, round({ unit: "" })));
+await refuse("a unit with no quantity", settle(as.reader, round({ quantity: null, unit: "bags" })));
+await refuse("an unknown unit", settle(as.reader, round({ unit: "baskets" })));
+await refuse("a quantity of 0", settle(as.reader, round({ quantity: 0 })));
+await refuse("a profit typed into a round", settle(as.reader, round({ profit: 999999 })));
+await refuse("a round note over 2,000 characters", settle(as.reader, round({ note: "x".repeat(2001) })));
+await refuse("a round id that isn't an auto-ID", settle(as.reader, round(), [], "round-1"));
+await refuse("a createdAt set by the browser",
+  commit(as.reader, [create(roundPath(LEDGER, nextRound()), { ...round(), createdAt: "2026-01-01" }, ["updatedAt"])]));
+
+await allow("the owner edits round 1's note", commit(as.reader, [patch(roundPath(LEDGER, R1), { note: "Better price after ten days." }, ["updatedAt"])]));
+await allow("the owner marks round 1 as the end of the crop", commit(as.reader, [patch(roundPath(LEDGER, R1), { final: true }, ["updatedAt"])]));
+await allow("the owner reopens the crop", commit(as.reader, [patch(roundPath(LEDGER, R1), { final: false }, ["updatedAt"])]));
+await refuse("the owner changes when round 1 was created",
+  commit(as.reader, [patch(roundPath(LEDGER, R1), { note: "x" }, ["createdAt", "updatedAt"])]));
+await refuse("another reader edits round 1", commit(as.reader2, [patch(roundPath(LEDGER, R1), { note: "x" }, ["updatedAt"])]));
+await refuse("another reader undoes round 1", commit(as.reader2, [del(roundPath(LEDGER, R1))]));
+await allow("the owner undoes round 1, untagging its entries in the same batch",
+  commit(as.reader, [tag(SEED_A, ""), tag(SEED_B, ""), del(roundPath(LEDGER, R1))]));
+
+// The rules can't search entries, so they can't stop a round being deleted while an entry still
+// points at it; the app untags them in the same batch, and reads a tag to a missing round as open.
+// Such an entry can still be fixed:
+await commit(OWNER, [patch(entryPath(SEED_C), { settlementId: "roundgone0000000001" })]);
+await allow("the owner fixes an entry whose round was deleted", commit(as.reader, [tag(SEED_C, "")]));
+
+// The single settlement from before rounds: nothing new can be saved, an old one can be undone
+const OLD = `cropJournals/${LEDGER}/settlement/main`;
+const oldSettlement = { settledOn: "2026-11-05", quantity: 42, unit: "bags", note: "", updatedAt: "2026-11-05" };
+await refuse("the owner saves a settlement the old way", commit(as.reader, [set(OLD, oldSettlement)]));
+await commit(OWNER, [set(OLD, oldSettlement)]);
+await allow("a signed-out visitor reads an old settlement", read(as.none, OLD));
+await refuse("another reader deletes the old settlement", commit(as.reader2, [del(OLD)]));
+await allow("the owner undoes the old settlement", commit(as.reader, [del(OLD)]));
 
 // A blocked owner can no longer change their ledger
 await commit(OWNER, [set("users/reader2", { role: "reader", status: "blocked" }), set(journalPath("ledgerjournal0000002"), journal({ ownerUid: "reader2" }))]);

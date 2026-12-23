@@ -1,9 +1,9 @@
 // The owner's side of a crop journal's ledger, in the browser. Imported only when the owner opens
 // their journal, so readers never download Firestore for it. The rules allow these writes to the
 // journal's owner only, and check every field again.
-import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from "firebase/firestore/lite";
+import { collection, deleteDoc, doc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore/lite";
 import { db } from "@/lib/client/firebase";
-import { byDate, toEntry, toSettlement, type EntryInput, type LedgerEntry, type Settlement } from "@/lib/ledger";
+import { byDate, byRound, toEntry, toRound, type EntryInput, type LedgerEntry, type Round, type RoundInput } from "@/lib/ledger";
 
 const entries = (journalId: string) => collection(db, "cropJournals", journalId, "entries");
 
@@ -28,19 +28,44 @@ export async function deleteEntry(journalId: string, id: string) {
   await deleteDoc(doc(entries(journalId), id));
 }
 
-const settlementDoc = (journalId: string) => doc(db, "cropJournals", journalId, "settlement", "main");
+const rounds = (journalId: string) => collection(db, "cropJournals", journalId, "settlements");
 
-/** The settlement, fresh from Firestore, or null while the season isn't settled */
-export async function loadSettlement(journalId: string): Promise<Settlement | null> {
-  const snap = await getDoc(settlementDoc(journalId));
-  return snap.exists() ? toSettlement(snap.data()) : null;
+/** Every round, fresh from Firestore */
+export async function listRounds(journalId: string): Promise<Round[]> {
+  const snap = await getDocs(rounds(journalId));
+  return snap.docs.flatMap((d) => toRound(d.id, d.data()) ?? []).sort(byRound);
 }
 
-export async function saveSettlement(journalId: string, settlement: Settlement) {
-  await setDoc(settlementDoc(journalId), { ...settlement, updatedAt: serverTimestamp() });
+/**
+ * Settles a new round (id null) or saves changes to one, and in the same batch tags `add` entries
+ * to it and moves `remove` entries back to the open round: all of it is saved, or none.
+ */
+export async function saveRound(
+  journalId: string,
+  id: string | null,
+  input: RoundInput,
+  add: string[],
+  remove: string[],
+): Promise<string> {
+  const ref = id ? doc(rounds(journalId), id) : doc(rounds(journalId));
+  const batch = writeBatch(db);
+  if (id) batch.update(ref, { ...input, updatedAt: serverTimestamp() });
+  else batch.set(ref, { ...input, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  for (const e of add) batch.update(doc(entries(journalId), e), { settlementId: ref.id, updatedAt: serverTimestamp() });
+  for (const e of remove) batch.update(doc(entries(journalId), e), { settlementId: "", updatedAt: serverTimestamp() });
+  await batch.commit();
+  return ref.id;
 }
 
-/** Undo a settlement: the journal goes back to Growing or Completed */
-export async function deleteSettlement(journalId: string) {
-  await deleteDoc(settlementDoc(journalId));
+/** Ends the crop with this round, or reopens it */
+export async function setFinal(journalId: string, id: string, final: boolean) {
+  await updateDoc(doc(rounds(journalId), id), { final, updatedAt: serverTimestamp() });
+}
+
+/** Undoes a round: its entries go back to the open round, in the same batch */
+export async function undoRound(journalId: string, id: string, entryIds: string[]) {
+  const batch = writeBatch(db);
+  for (const e of entryIds) batch.update(doc(entries(journalId), e), { settlementId: "", updatedAt: serverTimestamp() });
+  batch.delete(doc(rounds(journalId), id));
+  await batch.commit();
 }
