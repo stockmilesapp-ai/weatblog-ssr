@@ -109,6 +109,18 @@ export default async function JournalPage({ params }: PageProps<"/we-farm-at/[id
 
       <OwnerNote ownerUid={journal.ownerUid} />
 
+      <Suspense
+        fallback={
+          notes.length > 0 && (
+            <NotesSection>
+              <NotesTimeline journalId={journal.id} notes={notes} rounds={rounds} />
+            </NotesSection>
+          )
+        }
+      >
+        <Notes journalId={journal.id} ownerUid={journal.ownerUid} notes={notes} rounds={rounds} />
+      </Suspense>
+
       <section aria-labelledby="ledger" className="mt-10 border-t border-soil/20 pt-8">
         <h2 id="ledger" className="mb-4 text-2xl font-bold text-soil">
           Ledger
@@ -136,18 +148,6 @@ export default async function JournalPage({ params }: PageProps<"/we-farm-at/[id
           />
         </Suspense>
       </section>
-
-      <Suspense
-        fallback={
-          notes.length > 0 && (
-            <NotesSection>
-              <NotesTimeline journalId={journal.id} notes={notes} rounds={rounds} />
-            </NotesSection>
-          )
-        }
-      >
-        <Notes journalId={journal.id} ownerUid={journal.ownerUid} notes={notes} rounds={rounds} />
-      </Suspense>
     </main>
   );
 }

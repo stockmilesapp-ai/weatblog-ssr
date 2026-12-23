@@ -92,7 +92,7 @@ export function Notes({
   );
 }
 
-/** "Field notes", after the ledger; the page's fallback uses it too */
+/** "Field notes", before the ledger; the page's fallback uses it too */
 export function NotesSection({ children }: { children: React.ReactNode }) {
   return (
     <section aria-labelledby="field-notes" className="mt-10 border-t border-soil/20 pt-8">
