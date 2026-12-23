@@ -2,8 +2,9 @@
 
 import { useEffect, useId, useState } from "react";
 import type { Round } from "@/lib/ledger";
-import { firstLine, roundOfDay, type JournalNote } from "@/lib/notes";
+import { firstLine, photoUrl, roundOfDay, type JournalNote } from "@/lib/notes";
 import { formatDay } from "@/lib/weFarmAt";
+import { CameraIcon } from "./icons";
 import { RoundDot } from "./RoundDot";
 
 type Owner = { onAdd: () => void; onEdit: (id: string) => void };
@@ -16,11 +17,13 @@ const roundLabel = (round: Round | null) => (round ? `During round ${round.round
  * and Edit note. `focusId`: a note just saved, shown open.
  */
 export function NotesTimeline({
+  journalId,
   notes,
   rounds,
   owner,
   focusId = null,
 }: {
+  journalId: string;
   notes: JournalNote[];
   rounds: Round[];
   owner?: Owner;
@@ -84,7 +87,9 @@ export function NotesTimeline({
             const isOpen = open.has(n.id);
             const round = roundOfDay(n.notedOn, rounds);
             const detailId = `${ids}-${n.id}-detail`;
-            const title = firstLine(n.text) || "Photos";
+            const photoCount = n.imageIds.length;
+            const photosLabel = `${photoCount} ${photoCount === 1 ? "photo" : "photos"}`;
+            const title = firstLine(n.text) || photosLabel;
             const rest = n.text.trim().slice(firstLine(n.text).length).trim();
             return (
               <li key={n.id} id={`${ids}-${n.id}`} className="relative scroll-mt-24 pb-2 pl-10">
@@ -102,7 +107,16 @@ export function NotesTimeline({
                 >
                   <Chevron open={isOpen} />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm text-muted tabular-nums">{formatDay(n.notedOn)}</span>
+                    <span className="flex items-center gap-2 text-sm text-muted tabular-nums">
+                      {formatDay(n.notedOn)}
+                      {photoCount > 0 && firstLine(n.text) && (
+                        <span className="inline-flex items-center gap-1">
+                          <CameraIcon className="size-3.5" />
+                          <span className="sr-only">, </span>
+                          {photosLabel}
+                        </span>
+                      )}
+                    </span>
                     <span className={`mt-0.5 block font-semibold text-ink ${isOpen ? "break-words" : "truncate"}`}>{title}</span>
                   </span>
                 </button>
@@ -110,6 +124,29 @@ export function NotesTimeline({
                   <div id={detailId} className="px-3 pt-1 pb-4 pl-8.5">
                     <p className="text-xs text-muted">{roundLabel(round)}</p>
                     {rest && <p className="mt-1.5 max-w-prose leading-relaxed whitespace-pre-line text-ink">{rest}</p>}
+                    {photoCount > 0 && (
+                      <ul className="mt-3 grid max-w-lg grid-cols-2 gap-2 sm:grid-cols-4">
+                        {n.imageIds.map((id, k) => (
+                          <li key={id}>
+                            <a
+                              href={photoUrl(journalId, id)}
+                              target="_blank"
+                              rel="noopener"
+                              className="block overflow-hidden rounded-lg border border-line bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element -- the site's own photo route, already sized */}
+                              <img
+                                src={photoUrl(journalId, id, true)}
+                                alt={`Photo ${k + 1} of ${photoCount}, ${formatDay(n.notedOn)}. Opens the full size.`}
+                                loading="lazy"
+                                decoding="async"
+                                className="aspect-square w-full object-cover transition-transform duration-200 hover:scale-103"
+                              />
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     {owner && (
                       <button
                         type="button"

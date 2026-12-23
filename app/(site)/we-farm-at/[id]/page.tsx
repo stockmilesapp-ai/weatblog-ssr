@@ -141,7 +141,7 @@ export default async function JournalPage({ params }: PageProps<"/we-farm-at/[id
         fallback={
           notes.length > 0 && (
             <NotesSection>
-              <NotesTimeline notes={notes} rounds={rounds} />
+              <NotesTimeline journalId={journal.id} notes={notes} rounds={rounds} />
             </NotesSection>
           )
         }

@@ -80,6 +80,7 @@ export function Notes({
         <NoteForm key={param} journalId={journalId} note={editing ?? null} onClose={close} />
       ) : (
         <NotesTimeline
+          journalId={journalId}
           key={focusId ?? "timeline"}
           notes={notes}
           rounds={rounds}
