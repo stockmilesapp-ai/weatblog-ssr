@@ -72,6 +72,7 @@ const encode = (value) => {
   if (typeof value === "number") return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
   if (Array.isArray(value)) return { arrayValue: { values: value.map(encode) } };
   if (Buffer.isBuffer(value)) return { bytesValue: value.toString("base64") };
+  if (typeof value === "object") return { mapValue: { fields: fields(value) } };
   return { stringValue: String(value) };
 };
 const fields = (data) => Object.fromEntries(Object.entries(data).map(([k, v]) => [k, encode(v)]));
@@ -375,6 +376,98 @@ await refuse("another writer saves a snapshot on someone else's post",
 await refuse("a body with an unknown field",
   commit(as.writer, [set(bodyPath(PUB), body({ extra: "no" }), ["updatedAt"])]));
 await allow("a signed-out visitor reads a published post's body (snapshot too)", read(as.none, bodyPath(PUB)));
+
+// ---------- comments: one document per post (or journal), {base}/comments/main ----------
+// Written as the app writes them: a merge that adds items.<id> (its "at" set by the server) and
+// names it in lastId, or one that removes items.<id>.
+
+const commentsOf = (base) => `${base}/comments/main`;
+const say = (t, extra = {}) => ({ uid: "reader", name: "Rani Reader", photo: "https://example.com/rani.jpg", handle: null, html: "<p>Good crop.</p>", ...extra });
+const ravi = (extra = {}) => ({ uid: "reader2", name: "Ravi Reader", photo: null, handle: null, html: "<p>Which seed?</p>", ...extra });
+let commentNo = 1;
+const nextComment = () => `cmt${String(commentNo++).padStart(9, "0")}`;
+const addComment = (t, base, item, id = nextComment(), times = [`items.${id}.at`, "updatedAt"]) =>
+  commit(t, [{
+    update: { name: `${NAME}/${commentsOf(base)}`, fields: fields({ items: { [id]: item }, lastId: id }) },
+    updateMask: { fieldPaths: [`items.${id}`, "lastId", "updatedAt"] },
+    updateTransforms: now(...times),
+  }]);
+const removeComment = (t, base, id) =>
+  commit(t, [{
+    update: { name: `${NAME}/${commentsOf(base)}`, fields: fields({ lastId: id }) },
+    updateMask: { fieldPaths: [`items.${id}`, "lastId", "updatedAt"] },
+    updateTransforms: now("updatedAt"),
+    currentDocument: { exists: true },
+  }]);
+const fifty = (base) => set(commentsOf(base), {
+  items: Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`full${String(i).padStart(8, "0")}`, { ...say(), at: "2026-01-01" }])),
+  lastId: "full00000049",
+  updatedAt: "2026-01-01",
+});
+
+/** Who may comment, edit and delete: the same for a post and a journal. base: the document commented on. */
+async function commentRules(base, kind, ownerToken) {
+  const RANI = `rani${kind}0001`;
+  await allow(`a reader writes the first comment on a ${kind}`, addComment(as.reader, base, say(), RANI));
+  await allow(`another reader adds a comment on a ${kind}`, addComment(as.reader2, base, ravi()));
+  await allow(`a signed-out visitor reads a ${kind}'s comments`, read(as.none, commentsOf(base)));
+  await refuse(`a comment under someone else's uid (${kind})`, addComment(as.reader2, base, ravi({ uid: "reader" })));
+  await refuse(`a comment with someone else's name (${kind})`, addComment(as.reader2, base, ravi({ name: "Rani Reader" })));
+  await refuse(`a comment with a photo not from the sign-in (${kind})`, addComment(as.reader2, base, ravi({ photo: "https://example.com/x.jpg" })));
+  await refuse(`a comment claiming a writer's handle (${kind})`, addComment(as.reader2, base, ravi({ handle: "veera" })));
+  await refuse(`an empty comment (${kind})`, addComment(as.reader2, base, ravi({ html: "" })));
+  await refuse(`a comment over 3,000 characters of HTML (${kind})`, addComment(as.reader2, base, ravi({ html: "x".repeat(3001) })));
+  await allow(`a comment of 3,000 characters of HTML (${kind})`, addComment(as.reader2, base, ravi({ html: "x".repeat(3000) })));
+  await refuse(`a comment with an unknown field (${kind})`, addComment(as.reader2, base, ravi({ likes: 9 })));
+  await refuse(`a comment's time set by the browser (${kind})`,
+    addComment(as.reader2, base, ravi({ at: "2026-01-01" }), nextComment(), ["updatedAt"]));
+  await refuse(`a blocked account comments (${kind})`, addComment(as.blocked, base, { ...ravi(), uid: "blockedUser", name: "Blocked User" }));
+  await refuse(`an anonymous session comments (${kind})`, addComment(as.anon, base, { ...ravi(), uid: "anonReader", name: null }));
+  await refuse(`a signed-out visitor comments (${kind})`, addComment(as.none, base, ravi()));
+  // Two at once: the rules check one comment per write
+  const two = nextComment(), three = nextComment();
+  await refuse(`two comments in one write (${kind})`, commit(as.reader2, [{
+    update: { name: `${NAME}/${commentsOf(base)}`, fields: fields({ items: { [two]: ravi(), [three]: ravi() }, lastId: two }) },
+    updateMask: { fieldPaths: [`items.${two}`, `items.${three}`, "lastId", "updatedAt"] },
+    updateTransforms: now(`items.${two}.at`, `items.${three}.at`, "updatedAt"),
+  }]));
+  await refuse(`a reader edits their comment (${kind})`, commit(as.reader, [{
+    update: { name: `${NAME}/${commentsOf(base)}`, fields: fields({ items: { [RANI]: { ...say({ html: "<p>Edited</p>" }) } }, lastId: RANI }) },
+    updateMask: { fieldPaths: [`items.${RANI}`, "lastId", "updatedAt"] },
+    updateTransforms: now(`items.${RANI}.at`, "updatedAt"),
+  }]));
+  const ravis = nextComment();
+  await addComment(as.reader2, base, ravi(), ravis);
+  const sneaky = nextComment();
+  await refuse(`adding a comment while changing someone else's (${kind})`, commit(as.reader, [{
+    update: { name: `${NAME}/${commentsOf(base)}`, fields: fields({ items: { [sneaky]: say(), [ravis]: { ...ravi({ html: "<p>Changed</p>" }) } }, lastId: sneaky }) },
+    updateMask: { fieldPaths: [`items.${sneaky}`, `items.${ravis}.html`, "lastId", "updatedAt"] },
+    updateTransforms: now(`items.${sneaky}.at`, "updatedAt"),
+  }]));
+  await refuse(`a reader deletes someone else's comment (${kind})`, removeComment(as.reader, base, ravis));
+  await allow(`a reader deletes their own comment (${kind})`, removeComment(as.reader, base, RANI));
+  await allow(`the ${kind}'s owner deletes any comment`, removeComment(ownerToken, base, ravis));
+  const another = nextComment();
+  await addComment(as.reader2, base, ravi(), another);
+  await allow(`the site admin deletes any comment (${kind})`, removeComment(as.admin, base, another));
+  await commit(OWNER, [fifty(base)]);
+  await refuse(`a 51st comment (${kind})`, addComment(as.reader, base, say()));
+  await refuse(`a reader deletes the whole comments document (${kind})`, commit(as.reader, [del(commentsOf(base))]));
+}
+
+const COMMENTED = "commentedpost0000001";
+const CLOSED = "closedpost0000000001";
+await commit(OWNER, [
+  set(`posts/${COMMENTED}`, { ownerUid: "writer", status: "published" }),
+  set(`posts/${CLOSED}`, { ownerUid: "writer", status: "published", commentsClosed: true }),
+]);
+await commentRules(`posts/${COMMENTED}`, "post", as.writer);
+await refuse("a comment on a draft", addComment(as.reader, `posts/${DRAFT}`, say()));
+await refuse("a comment on a post with comments closed", addComment(as.reader, `posts/${CLOSED}`, say()));
+await commit(OWNER, [set(commentsOf(`posts/${DRAFT}`), { items: {}, lastId: "", updatedAt: "2026-01-01" })]);
+await refuse("a signed-out visitor reads a draft's comments", read(as.none, commentsOf(`posts/${DRAFT}`)));
+await allow("the writer reads their draft's comments", read(as.writer, commentsOf(`posts/${DRAFT}`)));
+await allow("the post's writer deletes the comments with the post", commit(as.writer, [del(commentsOf(`posts/${COMMENTED}`))]));
 
 // ---------- crop journals: cropJournals/{id} and private/location ----------
 
@@ -731,6 +824,31 @@ await refuse("another reader deletes a photo", commit(as.reader2, [del(photoPath
 await refuse("another reader deletes a note", commit(as.reader2, [del(notePath(LEDGER, NOTE1))]));
 await allow("the owner deletes a note and its photos in one batch",
   commit(as.reader, [del(notePath(LEDGER, NOTE1)), del(photoPath(LEDGER, PHOTO)), del(photoPath(LEDGER, `${PHOTO}_sm`))]));
+
+// ---------- crop journal comments: cropJournals/{id}/comments/main ----------
+
+// The writer's journal, so the readers commenting on it aren't its farmer
+const farmerJournal = () => journal({ ownerUid: "writer", ownerName: "Test Writer", ownerPhoto: null });
+const ASKED = "askedjournal00000001";
+const TALK = "talkjournal000000001";
+await commit(OWNER, [set(journalPath(ASKED), farmerJournal()), set(journalPath(TALK), farmerJournal())]);
+await commentRules(journalPath(ASKED), "journal", as.writer);
+const FARMER = "farmersays0001";
+await allow("the farmer answers on their own journal", addComment(as.writer, journalPath(TALK), { ...say(), uid: "writer", name: "Test Writer", photo: null }, FARMER));
+await refuse("a reader deletes the farmer's comment", removeComment(as.reader2, journalPath(TALK), FARMER));
+await refuse("another journal's farmer deletes a comment here", removeComment(as.reader, journalPath(TALK), FARMER));
+await allow("the farmer deletes their own comment", removeComment(as.writer, journalPath(TALK), FARMER));
+await refuse("a comment on a journal that doesn't exist", addComment(as.reader, journalPath("nojournal00000000002"), say()));
+const stray = nextComment();
+await refuse("comments kept anywhere but comments/main", commit(as.reader, [{
+  update: { name: `${NAME}/cropJournals/${TALK}/comments/other`, fields: fields({ items: { [stray]: say() }, lastId: stray }) },
+  updateMask: { fieldPaths: [`items.${stray}`, "lastId", "updatedAt"] },
+  updateTransforms: now(`items.${stray}.at`, "updatedAt"),
+}]));
+await allow("the farmer deletes the comments with the journal", commit(as.writer, [del(commentsOf(journalPath(TALK)))]));
+await addComment(as.reader, journalPath(TALK), say());
+await refuse("a reader deletes a journal's comments document", commit(as.reader, [del(commentsOf(journalPath(TALK)))]));
+await allow("the site admin deletes a journal's comments", commit(as.admin, [del(commentsOf(journalPath(TALK)))]));
 
 // A blocked owner can no longer add notes or photos
 await commit(OWNER, [set("users/reader2", { role: "reader", status: "blocked" })]);

@@ -70,6 +70,59 @@ service cloud.firestore {
       return postId is string && postId.matches('[A-Za-z0-9]{20}');
     }
 
+    // ---------- comments, shared by posts and crop journals ----------
+    // {base}/comments/main: { items: { <id>: { uid, name, photo, handle, html, at } }, lastId, updatedAt }
+    // One document per post or journal, at most 50 comments. lastId names the one comment a write
+    // adds or removes, so the rules can check it without loops.
+
+    // Your name and photo come from your Google sign-in token, so nobody can post as someone
+    // else. handle (the "Writer" badge) must be your own.
+    function isValidComment(c) {
+      let token = request.auth.token;
+      return c.keys().hasOnly(['uid', 'name', 'photo', 'handle', 'html', 'at'])
+        && c.keys().hasAll(['uid', 'name', 'photo', 'handle', 'html', 'at'])
+        && c.uid == request.auth.uid
+        && c.name == token.get('name', null)
+        && c.photo == token.get('picture', null)
+        && (c.handle == null
+          || c.handle == get(userPath(request.auth.uid)).data.get('handle', null))
+        && c.html is string && c.html.size() > 0 && c.html.size() <= 3000
+        && c.at == request.time;
+    }
+
+    function isCommentsDoc(data) {
+      return data.keys().hasOnly(['items', 'lastId', 'updatedAt'])
+        && data.items is map
+        && data.items.size() <= 50
+        && data.lastId is string
+        && data.updatedAt == request.time;
+    }
+
+    // The first comment creates the document: it holds that one comment only
+    function isFirstComment() {
+      let d = request.resource.data;
+      return isCommentsDoc(d) && d.items.keys().hasOnly([d.lastId]) && isValidComment(d.items[d.lastId]);
+    }
+
+    // One comment added (canAdd: this person may comment here), or one removed: their own, or
+    // any by moderatorUid (the post's writer or the journal's farmer) or the site admin. Never edited.
+    function isCommentChange(canAdd, moderatorUid) {
+      let id = request.resource.data.lastId;
+      let change = request.resource.data.items.diff(resource.data.items);
+      let added = change.addedKeys();
+      let removed = change.removedKeys();
+      return isCommentsDoc(request.resource.data)
+        && change.changedKeys().size() == 0
+        && ((added == [id].toSet() && removed.size() == 0
+            && canAdd
+            && isValidComment(request.resource.data.items[id]))
+          || (added.size() == 0 && removed == [id].toSet()
+            && signedIn()
+            && (resource.data.items[id].uid == request.auth.uid
+              || moderatorUid == request.auth.uid
+              || isPlatformAdmin())));
+    }
+
     // ---------- users/{uid} ----------
     // displayName, photoURL, role, status, handle, createdAt, lastLoginAt, approvedAt
     // role: 'reader' (signed in to comment), 'writer' (Studio), 'platform_admin'
@@ -418,9 +471,7 @@ service cloud.firestore {
       }
 
       // ---------- comments: posts/{postId}/comments/main ----------
-      // { items: { <id>: { uid, name, photo, handle, html, at } }, lastId, updatedAt }
-      // One document per post, at most 50 comments. lastId names the one comment this write
-      // adds or removes, so the rules can check it without loops.
+      // The shape and checks are shared with crop journals (see "comments, shared" above).
       match /comments/{docId} {
 
         function thePost() {
@@ -441,56 +492,11 @@ service cloud.firestore {
             && post.get('commentsClosed', false) != true;
         }
 
-        // Your name and photo come from your Google sign-in token, so nobody can post as
-        // someone else. handle (the "Writer" badge) must be your own.
-        function isValidComment(c) {
-          let token = request.auth.token;
-          return c.keys().hasOnly(['uid', 'name', 'photo', 'handle', 'html', 'at'])
-            && c.keys().hasAll(['uid', 'name', 'photo', 'handle', 'html', 'at'])
-            && c.uid == request.auth.uid
-            && c.name == token.get('name', null)
-            && c.photo == token.get('picture', null)
-            && (c.handle == null
-              || c.handle == get(userPath(request.auth.uid)).data.get('handle', null))
-            && c.html is string && c.html.size() > 0 && c.html.size() <= 3000
-            && c.at == request.time;
-        }
-
-        function isDocShape(data) {
-          return data.keys().hasOnly(['items', 'lastId', 'updatedAt'])
-            && data.items is map
-            && data.items.size() <= 50
-            && data.lastId is string
-            && data.updatedAt == request.time;
-        }
-
         // First comment on a post
-        allow create: if docId == 'main'
-          && canComment()
-          && isDocShape(request.resource.data)
-          && request.resource.data.items.keys().hasOnly([request.resource.data.lastId])
-          && isValidComment(request.resource.data.items[request.resource.data.lastId]);
+        allow create: if docId == 'main' && canComment() && isFirstComment();
 
         // Add one, delete your own, or (post writer / admin) delete any. Never edit.
-        allow update: if docId == 'main'
-          && isDocShape(request.resource.data)
-          && isCommentChange();
-
-        function isCommentChange() {
-          let id = request.resource.data.lastId;
-          let change = request.resource.data.items.diff(resource.data.items);
-          let added = change.addedKeys();
-          let removed = change.removedKeys();
-          return change.changedKeys().size() == 0
-            && ((added == [id].toSet() && removed.size() == 0
-                && canComment()
-                && isValidComment(request.resource.data.items[id]))
-              || (added.size() == 0 && removed == [id].toSet()
-                && signedIn()
-                && (resource.data.items[id].uid == request.auth.uid
-                  || thePost().ownerUid == request.auth.uid
-                  || isPlatformAdmin())));
-        }
+        allow update: if docId == 'main' && isCommentChange(canComment(), thePost().ownerUid);
 
         // With the post (Studio delete)
         allow delete: if signedIn() && thePost().ownerUid == request.auth.uid;
@@ -926,6 +932,33 @@ service cloud.firestore {
 
         allow delete: if signedIn()
           && get(/databases/$(database)/documents/cropJournals/$(journalId)).data.ownerUid == request.auth.uid;
+      }
+
+      // ---------- comments/main: readers' comments on the journal ----------
+      // The same shape and checks as a post's comments (see "comments, shared" above). Public like
+      // the journal. Anyone signed in with an account that isn't blocked may comment; the journal's
+      // farmer (and the site admin) may delete any comment, as a writer can on their post.
+      match /comments/{docId} {
+
+        function theJournal() {
+          return /databases/$(database)/documents/cropJournals/$(journalId);
+        }
+
+        function canComment() {
+          return canWrite() && exists(theJournal());
+        }
+
+        allow read: if docId == 'main';
+
+        allow create: if docId == 'main' && canComment() && isFirstComment();
+
+        allow update: if docId == 'main' && isCommentChange(canComment(), get(theJournal()).data.ownerUid);
+
+        // With the journal, by its farmer or the site admin
+        allow delete: if signedIn()
+          && (get(theJournal()).data.ownerUid == request.auth.uid
+            || (get(userPath(request.auth.uid)).data.get('role', '') == 'platform_admin'
+              && get(userPath(request.auth.uid)).data.status == 'active'));
       }
 
       // ---------- settlement/main: the old single settlement (before rounds) ----------
