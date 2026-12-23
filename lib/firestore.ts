@@ -14,7 +14,8 @@ type Value = {
 
 type RawDoc = { name: string; fields?: Record<string, Value> };
 
-export type Doc = { id: string; data: Record<string, unknown> };
+/** path: below "documents/", set on batch reads */
+export type Doc = { id: string; data: Record<string, unknown>; path?: string };
 
 const emulator = process.env.FIRESTORE_EMULATOR_HOST;
 const root = `${emulator ? `http://${emulator}` : "https://firestore.googleapis.com"}/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents`;
@@ -92,4 +93,18 @@ export async function queryNewest(collection: string, field: string, limit: numb
   if (!res.ok) throw new Error(`Firestore query failed: ${res.status}`);
   const rows: { document?: RawDoc }[] = await res.json();
   return rows.flatMap((row) => (row.document ? [toDoc(row.document)] : []));
+}
+
+/** Several documents by path in one request, as a signed-out visitor. Missing or private ones are left out. */
+export async function getDocuments(paths: string[]): Promise<Doc[]> {
+  if (!paths.length) return [];
+  const prefix = root.slice(root.indexOf("/projects/") + 1);
+  const res = await fetch(`${root}:batchGet?key=${firebaseConfig.apiKey}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ documents: paths.map((p) => `${prefix}/${p}`) }),
+  });
+  if (!res.ok) throw new Error(`Firestore batch read failed: ${res.status}`);
+  const rows: { found?: RawDoc }[] = await res.json();
+  return rows.flatMap((row) => (row.found ? [{ ...toDoc(row.found), path: row.found.name.split("/documents/")[1] }] : []));
 }

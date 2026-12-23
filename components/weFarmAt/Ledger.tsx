@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/client/auth";
-import type { LedgerEntry } from "@/lib/ledger";
+import type { LedgerEntry, Settlement } from "@/lib/ledger";
 import { EntryForm } from "./EntryForm";
 import { LedgerSheet, LedgerTotals } from "./LedgerSheet";
+import { SettlementBox } from "./SettlementBox";
+import { SettlementPanel } from "./SettlementPanel";
 
 /**
  * A journal's ledger. Everyone sees the sheet built on the server. When the journal's owner is
@@ -17,12 +19,16 @@ export function Ledger({
   journalId,
   ownerUid,
   acres,
+  harvestOn,
   entries: initial,
+  settlement: initialSettlement,
 }: {
   journalId: string;
   ownerUid: string;
   acres: number;
+  harvestOn: string;
   entries: LedgerEntry[];
+  settlement: Settlement | null;
 }) {
   const { viewer } = useAuth();
   const isOwner = viewer?.uid === ownerUid;
@@ -31,6 +37,7 @@ export function Ledger({
   const param = useSearchParams().get("entry");
 
   const [entries, setEntries] = useState(initial);
+  const [settlement, setSettlement] = useState(initialSettlement);
   const [fresh, setFresh] = useState(false);
   const [focusId, setFocusId] = useState<string | null>(null);
   // True when this page opened the form, so closing it can go back instead of adding history
@@ -38,8 +45,10 @@ export function Ledger({
 
   async function reload() {
     try {
-      const { listEntries } = await import("@/lib/client/ledger");
-      setEntries(await listEntries(journalId));
+      const { listEntries, loadSettlement } = await import("@/lib/client/ledger");
+      const [nextEntries, nextSettlement] = await Promise.all([listEntries(journalId), loadSettlement(journalId)]);
+      setEntries(nextEntries);
+      setSettlement(nextSettlement);
     } catch (error) {
       console.error("listEntries failed", error);
     } finally {
@@ -82,12 +91,44 @@ export function Ledger({
   }
 
   return (
-    <LedgerSheet
-      key={focusId ?? "sheet"}
-      entries={entries}
-      acres={acres}
-      focusId={focusId}
-      owner={isOwner && fresh ? { onAdd: () => open("new"), onEdit: open } : undefined}
-    />
+    <>
+      <LedgerSheet
+        key={focusId ?? "sheet"}
+        entries={entries}
+        acres={acres}
+        focusId={focusId}
+        owner={isOwner && fresh ? { onAdd: () => open("new"), onEdit: open } : undefined}
+      />
+      {isOwner && fresh ? (
+        <SettlementSection>
+          <SettlementPanel
+            journalId={journalId}
+            harvestOn={harvestOn}
+            acres={acres}
+            entries={entries}
+            settlement={settlement}
+            onChange={setSettlement}
+          />
+        </SettlementSection>
+      ) : (
+        settlement && (
+          <SettlementSection>
+            <SettlementBox settlement={settlement} entries={entries} acres={acres} />
+          </SettlementSection>
+        )
+      )}
+    </>
+  );
+}
+
+/** "Settlement" under the ledger; the page's fallback uses it too */
+export function SettlementSection({ children }: { children: React.ReactNode }) {
+  return (
+    <section aria-labelledby="settlement" className="mt-10">
+      <h3 id="settlement" className="mb-4 text-xl font-bold text-soil">
+        Settlement
+      </h3>
+      {children}
+    </section>
   );
 }

@@ -3,12 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Avatar } from "@/components/comments/Avatar";
-import { StatusPill } from "@/components/weFarmAt/JournalList";
-import { Ledger } from "@/components/weFarmAt/Ledger";
+import { PhasePill } from "@/components/weFarmAt/JournalList";
+import { Ledger, SettlementSection } from "@/components/weFarmAt/Ledger";
+import { SettlementBox } from "@/components/weFarmAt/SettlementBox";
 import { LedgerSheet } from "@/components/weFarmAt/LedgerSheet";
 import { OwnerNote } from "@/components/weFarmAt/OwnerNote";
 import { journalPath, WE_FARM_AT_PATH } from "@/lib/weFarmAt";
-import { acresLabel, formatDay, getEntries, getJournal, getJournals, type CropJournal } from "@/lib/cropJournals";
+import { acresLabel, formatDay, getEntries, getJournal, getJournals, getSettlement, type CropJournal } from "@/lib/cropJournals";
 import { SITE_NAME, SITE_SHARE_IMAGE } from "@/lib/site";
 
 // The page reads the address to find the journal, so it may wait for the data (as post pages do)
@@ -54,12 +55,12 @@ export async function generateMetadata({ params }: PageProps<"/we-farm-at/[id]">
 export default async function JournalPage({ params }: PageProps<"/we-farm-at/[id]">) {
   const journal = await load(params);
   if (!journal) notFound();
-  const entries = await getEntries(journal.id);
+  const [entries, settlement] = await Promise.all([getEntries(journal.id), getSettlement(journal.id)]);
 
   const facts = [
     ["Area", acresLabel(journal.acres)],
     ["Started on", formatDay(journal.startedOn)],
-    [journal.status === "harvested" ? "Harvest" : "Expected harvest", formatDay(journal.harvestOn)],
+    [journal.phase === "growing" ? "Expected harvest" : "Harvest", formatDay(journal.harvestOn)],
     ["Place", `${journal.village}, ${journal.district}`],
   ] as const;
 
@@ -72,7 +73,7 @@ export default async function JournalPage({ params }: PageProps<"/we-farm-at/[id
       <header className="mt-4 border-b border-soil/20 pb-8">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-3xl font-bold leading-tight tracking-tight text-balance text-soil sm:text-4xl">{journal.crop}</h1>
-          <StatusPill status={journal.status} />
+          <PhasePill phase={journal.phase} />
         </div>
         {journal.variety && <p className="mt-1 text-lg text-ink/80">{journal.variety}</p>}
         <p className="mt-4 flex items-center gap-2 text-sm text-muted">
@@ -108,8 +109,26 @@ export default async function JournalPage({ params }: PageProps<"/we-farm-at/[id
           Ledger
         </h2>
         {/* The sheet as built on the server stands in until the browser knows who is reading */}
-        <Suspense fallback={<LedgerSheet entries={entries} acres={journal.acres} />}>
-          <Ledger journalId={journal.id} ownerUid={journal.ownerUid} acres={journal.acres} entries={entries} />
+        <Suspense
+          fallback={
+            <>
+              <LedgerSheet entries={entries} acres={journal.acres} />
+              {settlement && (
+                <SettlementSection>
+                  <SettlementBox settlement={settlement} entries={entries} acres={journal.acres} />
+                </SettlementSection>
+              )}
+            </>
+          }
+        >
+          <Ledger
+            journalId={journal.id}
+            ownerUid={journal.ownerUid}
+            acres={journal.acres}
+            harvestOn={journal.harvestOn}
+            entries={entries}
+            settlement={settlement}
+          />
         </Suspense>
       </section>
     </main>

@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife } from "next/cache";
-import { getDocument, listDocuments, queryNewest, type Doc } from "./firestore";
-import { byDate, toEntry, type LedgerEntry } from "./ledger";
+import { getDocument, getDocuments, listDocuments, queryNewest, type Doc } from "./firestore";
+import { byDate, phaseOf, todayInIndia, toEntry, toSettlement, type LedgerEntry, type Phase, type Settlement } from "./ledger";
 import { POST_LIFE } from "./posts";
 
 // We Farm At crop journals, read on the server as a signed-out visitor (the rules make them
@@ -21,13 +21,14 @@ export type CropJournal = {
   village: string;
   district: string;
   notes: string;
-  status: "growing" | "harvested";
+  /** Growing, Completed or Settled, as of when the page was built (it is rebuilt every minute) */
+  phase: Phase;
   createdAt: string | null;
 };
 
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 
-function toJournal({ id, data }: Doc): CropJournal | null {
+function toJournal({ id, data }: Doc, today: string, settled: boolean): CropJournal | null {
   const acres = typeof data.acres === "number" ? data.acres : NaN;
   if (!str(data.crop) || !(acres > 0)) return null;
   return {
@@ -43,7 +44,7 @@ function toJournal({ id, data }: Doc): CropJournal | null {
     village: str(data.village),
     district: str(data.district),
     notes: str(data.notes),
-    status: data.status === "harvested" ? "harvested" : "growing",
+    phase: phaseOf(str(data.harvestOn), today, settled),
     createdAt: str(data.createdAt) || null,
   };
 }
@@ -52,7 +53,13 @@ function toJournal({ id, data }: Doc): CropJournal | null {
 export async function getJournals(limit = 100): Promise<CropJournal[]> {
   "use cache";
   cacheLife(POST_LIFE);
-  return (await queryNewest("cropJournals", "createdAt", limit)).flatMap((doc) => toJournal(doc) ?? []);
+  const docs = await queryNewest("cropJournals", "createdAt", limit);
+  // Which of them are settled: one request for all their settlements
+  const settled = new Set(
+    (await getDocuments(docs.map((d) => `cropJournals/${d.id}/settlement/main`))).map((s) => s.path?.split("/")[1]),
+  );
+  const today = todayInIndia();
+  return docs.flatMap((doc) => toJournal(doc, today, settled.has(doc.id)) ?? []);
 }
 
 /** One journal, or null when it doesn't exist */
@@ -60,8 +67,17 @@ export async function getJournal(id: string): Promise<CropJournal | null> {
   "use cache";
   cacheLife(POST_LIFE);
   if (!/^[A-Za-z0-9]{20}$/.test(id)) return null;
-  const doc = await getDocument(`cropJournals/${id}`);
-  return doc ? toJournal(doc) : null;
+  const [doc, settlement] = await Promise.all([getDocument(`cropJournals/${id}`), getSettlement(id)]);
+  return doc ? toJournal(doc, todayInIndia(), !!settlement) : null;
+}
+
+/** How the season ended, or null while it isn't settled */
+export async function getSettlement(journalId: string): Promise<Settlement | null> {
+  "use cache";
+  cacheLife(POST_LIFE);
+  if (!/^[A-Za-z0-9]{20}$/.test(journalId)) return null;
+  const doc = await getDocument(`cropJournals/${journalId}/settlement/main`);
+  return doc ? toSettlement(doc.data) : null;
 }
 
 /** The journal's ledger, oldest first. Cached like the journal: readers see a new entry within a minute. */

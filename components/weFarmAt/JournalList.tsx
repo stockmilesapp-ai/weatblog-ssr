@@ -1,15 +1,19 @@
 import Link from "next/link";
 import { Avatar } from "@/components/comments/Avatar";
 import { acresLabel, formatDay, type CropJournal } from "@/lib/cropJournals";
+import type { Phase } from "@/lib/ledger";
 import { journalPath } from "@/lib/weFarmAt";
 
-/** "Growing" in leaf, "Harvested" in soil: a word, never colour alone */
-export function StatusPill({ status }: { status: CropJournal["status"] }) {
-  return status === "harvested" ? (
-    <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold text-soil ring-1 ring-soil/30">Harvested</span>
-  ) : (
-    <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold text-leaf ring-1 ring-leaf/30">Growing</span>
-  );
+const PILL = {
+  growing: { label: "Growing", tone: "text-leaf ring-leaf/30" },
+  completed: { label: "Completed", tone: "text-soil ring-soil/30" },
+  settled: { label: "Settled", tone: "text-ledger ring-ledger/40" },
+} as const;
+
+/** Where the season stands, as a word in its own colour (never colour alone) */
+export function PhasePill({ phase }: { phase: Phase }) {
+  const { label, tone } = PILL[phase];
+  return <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${tone}`}>{label}</span>;
 }
 
 /** Rows separated by hairlines. The crop is the row's one link, stretched over the row. */
@@ -28,7 +32,7 @@ export function JournalList({ journals }: { journals: CropJournal[] }) {
                 {j.variety && <span className="font-semibold text-ink/70"> · {j.variety}</span>}
               </Link>
             </h3>
-            <StatusPill status={j.status} />
+            <PhasePill phase={j.phase} />
           </div>
           <p className="mt-1 text-sm text-ink/80">
             {acresLabel(j.acres)} in {j.village}, {j.district}

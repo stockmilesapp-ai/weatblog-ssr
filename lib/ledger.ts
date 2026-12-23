@@ -73,3 +73,48 @@ export function toEntry(id: string, data: Record<string, unknown>): LedgerEntry 
     note: typeof data.note === "string" ? data.note : "",
   };
 }
+
+// ---------- the settlement and the journal's stage ----------
+
+export const UNITS = [
+  { value: "bags", label: "bags" },
+  { value: "quintals", label: "quintals" },
+  { value: "kg", label: "kg" },
+  { value: "tonnes", label: "tonnes" },
+] as const;
+
+export type Settlement = {
+  /** "2026-11-05" */
+  settledOn: string;
+  /** How much was sold, when the farmer said; with a unit */
+  quantity: number | null;
+  unit: string;
+  note: string;
+};
+
+export function toSettlement(data: Record<string, unknown>): Settlement | null {
+  if (typeof data.settledOn !== "string") return null;
+  const quantity = typeof data.quantity === "number" && data.quantity > 0 ? data.quantity : null;
+  return {
+    settledOn: data.settledOn,
+    quantity,
+    unit: quantity && typeof data.unit === "string" ? data.unit : "",
+    note: typeof data.note === "string" ? data.note : "",
+  };
+}
+
+/** 42, "bags" → "42 bags"; 12.5, "quintals" → "12.5 quintals" */
+export const quantityLabel = (s: Settlement) =>
+  s.quantity ? `${s.quantity.toLocaleString("en-IN", { maximumFractionDigits: 2 })} ${s.unit}` : "";
+
+/**
+ * Where the season stands. Settled once the farmer has written a settlement; otherwise Completed
+ * the day after the expected harvest, Growing until then. Worked out from the dates, so nothing
+ * has to change it on a timer.
+ */
+export type Phase = "growing" | "completed" | "settled";
+export const phaseOf = (harvestOn: string, today: string, settled: boolean): Phase =>
+  settled ? "settled" : harvestOn && today > harvestOn ? "completed" : "growing";
+
+/** Today in India, as "2026-12-22" (the site's farmers are there; the server runs in UTC) */
+export const todayInIndia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
