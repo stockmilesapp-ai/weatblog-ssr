@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { Avatar } from "@/components/comments/Avatar";
 import { StatusPill } from "@/components/weFarmAt/JournalList";
+import { Ledger } from "@/components/weFarmAt/Ledger";
+import { LedgerSheet } from "@/components/weFarmAt/LedgerSheet";
 import { OwnerNote } from "@/components/weFarmAt/OwnerNote";
 import { journalPath, WE_FARM_AT_PATH } from "@/lib/weFarmAt";
-import { acresLabel, formatDay, getJournal, getJournals, type CropJournal } from "@/lib/cropJournals";
+import { acresLabel, formatDay, getEntries, getJournal, getJournals, type CropJournal } from "@/lib/cropJournals";
 import { SITE_NAME, SITE_SHARE_IMAGE } from "@/lib/site";
 
 // The page reads the address to find the journal, so it may wait for the data (as post pages do)
@@ -51,6 +54,7 @@ export async function generateMetadata({ params }: PageProps<"/we-farm-at/[id]">
 export default async function JournalPage({ params }: PageProps<"/we-farm-at/[id]">) {
   const journal = await load(params);
   if (!journal) notFound();
+  const entries = await getEntries(journal.id);
 
   const facts = [
     ["Area", acresLabel(journal.acres)],
@@ -98,6 +102,16 @@ export default async function JournalPage({ params }: PageProps<"/we-farm-at/[id
       )}
 
       <OwnerNote ownerUid={journal.ownerUid} />
+
+      <section aria-labelledby="ledger" className="mt-10 border-t border-soil/20 pt-8">
+        <h2 id="ledger" className="mb-4 text-2xl font-bold text-soil">
+          Ledger
+        </h2>
+        {/* The sheet as built on the server stands in until the browser knows who is reading */}
+        <Suspense fallback={<LedgerSheet entries={entries} acres={journal.acres} />}>
+          <Ledger journalId={journal.id} ownerUid={journal.ownerUid} acres={journal.acres} entries={entries} />
+        </Suspense>
+      </section>
     </main>
   );
 }

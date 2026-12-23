@@ -1,6 +1,7 @@
 import "server-only";
 import { cacheLife } from "next/cache";
-import { getDocument, queryNewest, type Doc } from "./firestore";
+import { getDocument, listDocuments, queryNewest, type Doc } from "./firestore";
+import { byDate, toEntry, type LedgerEntry } from "./ledger";
 import { POST_LIFE } from "./posts";
 
 // We Farm At crop journals, read on the server as a signed-out visitor (the rules make them
@@ -63,12 +64,13 @@ export async function getJournal(id: string): Promise<CropJournal | null> {
   return doc ? toJournal(doc) : null;
 }
 
-const DAY = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-
-/** "2026-06-15" → "15 Jun 2026", read as a calendar day (no time zone shift) */
-export function formatDay(day: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? DAY.format(new Date(`${day}T00:00:00Z`)) : "";
+/** The journal's ledger, oldest first. Cached like the journal: readers see a new entry within a minute. */
+export async function getEntries(journalId: string): Promise<LedgerEntry[]> {
+  "use cache";
+  cacheLife(POST_LIFE);
+  if (!/^[A-Za-z0-9]{20}$/.test(journalId)) return [];
+  const docs = await listDocuments(`cropJournals/${journalId}/entries`, 300);
+  return docs.flatMap(({ id, data }) => toEntry(id, data) ?? []).sort(byDate);
 }
 
-/** 6 → "6 acres", 2.5 → "2.5 acres", 1 → "1 acre" */
-export const acresLabel = (acres: number) => `${acres.toLocaleString("en-IN", { maximumFractionDigits: 2 })} ${acres === 1 ? "acre" : "acres"}`;
+export { acresLabel, formatDay } from "./weFarmAt";

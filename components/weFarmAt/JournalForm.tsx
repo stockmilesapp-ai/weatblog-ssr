@@ -256,7 +256,7 @@ export function JournalForm({ viewer }: { viewer: Viewer }) {
   );
 }
 
-const INPUT =
+export const INPUT =
   "h-11 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink placeholder:text-muted/70 focus:border-leaf aria-invalid:border-danger";
 
 function Group({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
@@ -271,7 +271,7 @@ function Group({ title, note, children }: { title: string; note?: string; childr
 
 type FieldProps = { id: string; "aria-invalid"?: true; "aria-describedby"?: string };
 
-function Field({
+export function Field({
   id,
   label,
   hint,

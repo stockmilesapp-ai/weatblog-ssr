@@ -11,8 +11,8 @@ export function OwnerNote({ ownerUid }: { ownerUid: string }) {
   if (!viewer || viewer.uid !== ownerUid) return null;
   return (
     <p className="mt-6 rounded-xl border border-line bg-paper px-4 py-3 text-sm text-ink/80">
-      <strong className="font-semibold text-soil">This is your journal.</strong> Soon you’ll be able to edit it and add
-      your expenses, labour and sprays here.
+      <strong className="font-semibold text-soil">This is your journal.</strong> Only you can add to its ledger: every
+      expense, sale and what you learned from each.
     </p>
   );
 }
