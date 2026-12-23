@@ -500,6 +500,87 @@ await allow("the owner deletes it with its location",
 await commit(OWNER, [set(journalPath(at(90)), journal())]);
 await allow("the site admin deletes someone's journal", commit(as.admin, [del(journalPath(at(90)))]));
 
+// ---------- crop journals: the ledger (entries) and the settlement ----------
+
+const LEDGER = "ledgerjournal0000001"; // Rani's journal
+await commit(OWNER, [set(journalPath(LEDGER), journal())]);
+const entryPath = (id) => `cropJournals/${LEDGER}/entries/${id}`;
+const settlementPath = `cropJournals/${LEDGER}/settlement/main`;
+const entry = (extra = {}) => ({
+  date: "2026-06-25",
+  kind: "out",
+  category: "labour",
+  item: "Transplanting, 8 people",
+  amount: 4800,
+  note: "Rain stopped work on day one.",
+  ...extra,
+});
+let entryNo = 1;
+const nextEntry = () => `entry${String(entryNo++).padStart(15, "0")}`;
+const addEntry = (t, data, id = nextEntry()) => commit(t, [create(entryPath(id), data, ["createdAt", "updatedAt"])]);
+const settlement = (extra = {}) => ({ settledOn: "2026-11-05", quantity: 42, unit: "bags", note: "Waited ten days for a better price.", ...extra });
+const saveSettlement = (t, data) => commit(t, [set(settlementPath, data, ["updatedAt"])]);
+
+const FIRST = "entry000000000000000";
+await allow("the owner adds money spent", addEntry(as.reader, entry(), FIRST));
+await allow("the owner adds money received from a sale",
+  addEntry(as.reader, entry({ kind: "in", category: "sale", item: "Sold 42 bags", amount: 148000, note: "" })));
+await allow("the owner adds a subsidy", addEntry(as.reader, entry({ kind: "in", category: "subsidy", item: "Rythu Bharosa" })));
+await refuse("another reader adds an entry to Rani's journal", addEntry(as.reader2, entry()));
+await refuse("a signed-out visitor adds an entry", addEntry(as.none, entry()));
+await refuse("an anonymous session adds an entry", addEntry(as.anon, entry()));
+await refuse("an entry with an id that isn't an auto-ID", addEntry(as.reader, entry(), "short"));
+await refuse("an amount of 0", addEntry(as.reader, entry({ amount: 0 })));
+await refuse("a negative amount", addEntry(as.reader, entry({ amount: -500 })));
+await refuse("an amount with paise", addEntry(as.reader, entry({ amount: 4800.5 })));
+await refuse("an amount over 1 crore", addEntry(as.reader, entry({ amount: 10000001 })));
+await refuse("an amount written as text", addEntry(as.reader, entry({ amount: "4800" })));
+await refuse("an unknown kind", addEntry(as.reader, entry({ kind: "loan" })));
+await refuse("a money-in category on money spent", addEntry(as.reader, entry({ category: "sale" })));
+await refuse("a money-spent category on money received", addEntry(as.reader, entry({ kind: "in", category: "labour" })));
+await refuse("an unknown category", addEntry(as.reader, entry({ category: "party" })));
+await refuse("an entry with no item", addEntry(as.reader, entry({ item: "" })));
+await refuse("an item over 80 characters", addEntry(as.reader, entry({ item: "x".repeat(81) })));
+await refuse("an experience over 2,000 characters", addEntry(as.reader, entry({ note: "x".repeat(2001) })));
+await refuse("a date in another format", addEntry(as.reader, entry({ date: "25/06/2026" })));
+await refuse("an entry with an unknown field", addEntry(as.reader, entry({ receipt: "photo" })));
+await refuse("a createdAt set by the browser",
+  commit(as.reader, [create(entryPath(nextEntry()), entry({ createdAt: "2026-01-01" }), ["updatedAt"])]));
+
+await allow("a signed-out visitor reads an entry", read(as.none, entryPath(FIRST)));
+await allow("the owner corrects an amount", commit(as.reader, [patch(entryPath(FIRST), { amount: 5200 }, ["updatedAt"])]));
+await allow("the owner adds an experience later",
+  commit(as.reader, [patch(entryPath(FIRST), { note: "Took two days because of rain." }, ["updatedAt"])]));
+await refuse("another reader edits an entry", commit(as.reader2, [patch(entryPath(FIRST), { amount: 1 }, ["updatedAt"])]));
+await refuse("the owner changes when an entry was created",
+  commit(as.reader, [patch(entryPath(FIRST), { amount: 5200 }, ["createdAt", "updatedAt"])]));
+await refuse("the owner breaks an entry while editing", commit(as.reader, [patch(entryPath(FIRST), { amount: 0 }, ["updatedAt"])]));
+await refuse("another reader deletes an entry", commit(as.reader2, [del(entryPath(FIRST))]));
+await allow("the owner deletes an entry", commit(as.reader, [del(entryPath(FIRST))]));
+
+await allow("the owner settles the season", saveSettlement(as.reader, settlement()));
+await allow("a signed-out visitor reads the settlement", read(as.none, settlementPath));
+await allow("the owner settles without a quantity", saveSettlement(as.reader, settlement({ quantity: null, unit: "" })));
+await allow("a quantity of 12.5 quintals", saveSettlement(as.reader, settlement({ quantity: 12.5, unit: "quintals" })));
+await refuse("another reader settles Rani's season", saveSettlement(as.reader2, settlement()));
+await refuse("a signed-out visitor settles it", saveSettlement(as.none, settlement()));
+await refuse("a quantity without a unit", saveSettlement(as.reader, settlement({ unit: "" })));
+await refuse("a unit with no quantity", saveSettlement(as.reader, settlement({ quantity: null, unit: "bags" })));
+await refuse("an unknown unit", saveSettlement(as.reader, settlement({ unit: "baskets" })));
+await refuse("a quantity of 0", saveSettlement(as.reader, settlement({ quantity: 0 })));
+await refuse("a profit typed into the settlement", saveSettlement(as.reader, settlement({ profit: 999999 })));
+await refuse("a settlement note over 2,000 characters", saveSettlement(as.reader, settlement({ note: "x".repeat(2001) })));
+await refuse("a settlement document other than main",
+  commit(as.reader, [set(`cropJournals/${LEDGER}/settlement/other`, settlement(), ["updatedAt"])]));
+await refuse("another reader undoes the settlement", commit(as.reader2, [del(settlementPath)]));
+await allow("the owner undoes the settlement", commit(as.reader, [del(settlementPath)]));
+
+// A blocked owner can no longer change their ledger
+await commit(OWNER, [set("users/reader2", { role: "reader", status: "blocked" }), set(journalPath("ledgerjournal0000002"), journal({ ownerUid: "reader2" }))]);
+await refuse("a blocked owner adds an entry",
+  commit(as.reader2, [create(`cropJournals/ledgerjournal0000002/entries/${nextEntry()}`, entry(), ["createdAt", "updatedAt"])]));
+await commit(OWNER, [set("users/reader2", { role: "reader", status: "active" })]);
+
 // ---------- traffic ----------
 
 await commit(OWNER, [set("traffic/total", { views: 5 }), set("traffic/days/d/2026-12-20", { views: 2 })]);

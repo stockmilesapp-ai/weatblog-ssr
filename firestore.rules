@@ -764,6 +764,79 @@ service cloud.firestore {
           || (get(userPath(request.auth.uid)).data.get('role', '') == 'platform_admin'
             && get(userPath(request.auth.uid)).data.status == 'active'));
 
+      // The journal's owner, signed in with an account that isn't blocked (for its entries and
+      // settlement). get() reads the journal as it was before this write.
+      function isJournalOwner() {
+        return canWrite()
+          && get(/databases/$(database)/documents/cropJournals/$(journalId)).data.ownerUid == request.auth.uid;
+      }
+
+      // ---------- entries/{entryId}: the ledger ----------
+      // { date, kind, category, item, amount, note, createdAt, updatedAt }
+      // kind "out" is money spent, "in" money received. amount: whole rupees, 1 to 1 crore.
+      // Everyone reads them; only the journal's owner adds, edits or deletes them.
+      match /entries/{entryId} {
+
+        function isCategory(kind, category) {
+          return (kind == 'out' && category in ['seeds', 'fertiliser', 'sprays', 'labour', 'machinery',
+              'water', 'transport', 'lease', 'other'])
+            || (kind == 'in' && category in ['sale', 'subsidy', 'other']);
+        }
+
+        function isValidEntry(d) {
+          let fields = ['date', 'kind', 'category', 'item', 'amount', 'note', 'createdAt', 'updatedAt'];
+          return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+            && isDay(d.date)
+            && isCategory(d.kind, d.category)
+            && isText(d.item, 1, 80)
+            && d.amount is int && d.amount >= 1 && d.amount <= 10000000
+            && isText(d.note, 0, 2000)
+            && d.updatedAt == request.time;
+        }
+
+        allow read: if true;
+
+        allow create: if isPostId(entryId)
+          && isJournalOwner()
+          && isValidEntry(request.resource.data)
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if isJournalOwner()
+          && isValidEntry(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt;
+
+        allow delete: if signedIn()
+          && get(/databases/$(database)/documents/cropJournals/$(journalId)).data.ownerUid == request.auth.uid;
+      }
+
+      // ---------- settlement/main: how the season ended ----------
+      // { settledOn, quantity, unit, note, updatedAt }. The profit is not stored: it is money in
+      // minus money out from the ledger, so it can never disagree with it. Quantity is optional
+      // (null) and needs a unit when given.
+      match /settlement/{docId} {
+
+        function isValidSettlement(d) {
+          let fields = ['settledOn', 'quantity', 'unit', 'note', 'updatedAt'];
+          return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+            && isDay(d.settledOn)
+            && ((d.quantity == null && d.unit == '')
+              || (d.quantity is number && d.quantity > 0 && d.quantity <= 10000000
+                && d.unit in ['bags', 'quintals', 'kg', 'tonnes']))
+            && isText(d.note, 0, 2000)
+            && d.updatedAt == request.time;
+        }
+
+        allow read: if docId == 'main';
+
+        allow create, update: if docId == 'main'
+          && isJournalOwner()
+          && isValidSettlement(request.resource.data);
+
+        // Undo a settlement
+        allow delete: if docId == 'main' && signedIn()
+          && get(/databases/$(database)/documents/cropJournals/$(journalId)).data.ownerUid == request.auth.uid;
+      }
+
       // { lat, lng, accuracy (metres), savedAt }: the exact farm, for the owner only
       match /private/{docId} {
 
